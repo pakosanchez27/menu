@@ -1,7 +1,30 @@
 <?php
 
+use App\Http\Controllers\PanelController;
+use App\Http\Controllers\ProductoController;
+use App\Http\Controllers\ProfileController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
     return view('welcome');
 });
+
+// El dashboard de Breeze redirige al panel del negocio.
+Route::get('/dashboard', fn () => redirect()->route('panel.inicio'))
+    ->middleware(['auth', 'verified'])->name('dashboard');
+
+Route::middleware('auth')->prefix('panel')->name('panel.')->group(function () {
+    Route::get('/', [PanelController::class, 'index'])->name('inicio');
+
+    Route::get('productos', [ProductoController::class, 'index'])->name('productos.index');
+    Route::patch('productos/{producto}/disponibilidad', [ProductoController::class, 'disponibilidad'])
+        ->name('productos.disp');
+});
+
+Route::middleware('auth')->group(function () {
+    Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
+    Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
+    Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
+});
+
+require __DIR__.'/auth.php';
