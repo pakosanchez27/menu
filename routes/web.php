@@ -16,9 +16,10 @@ Route::get('/dashboard', fn () => redirect()->route('panel.inicio'))
 Route::middleware('auth')->prefix('panel')->name('panel.')->group(function () {
     Route::get('/', [PanelController::class, 'index'])->name('inicio');
 
-    Route::get('productos', [ProductoController::class, 'index'])->name('productos.index');
     Route::patch('productos/{producto}/disponibilidad', [ProductoController::class, 'disponibilidad'])
         ->name('productos.disp');
+    Route::post('productos/masivo', [ProductoController::class, 'masivo'])->name('productos.masivo');
+    Route::delete('productos/{producto}', [ProductoController::class, 'destroy'])->name('productos.destroy');
 });
 
 Route::middleware('auth')->group(function () {
