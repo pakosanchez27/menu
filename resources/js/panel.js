@@ -44,9 +44,9 @@ const TITULOS = {
 };
 const ACCIONES = {
   prod:'<button class="btn btn-1" id="nuevo"><svg><use href="#i-mas"/></svg> Nuevo producto</button>',
-  cat:'<button class="btn btn-1"><svg><use href="#i-mas"/></svg> Nueva categoría</button>',
-  promo:'<button class="btn btn-1"><svg><use href="#i-mas"/></svg> Nueva promoción</button>',
-  info:'<button class="btn btn-1"><svg><use href="#i-ok"/></svg> Guardar información</button>',
+  cat:'',
+  promo:'<button class="btn btn-1" id="nuevaPromo"><svg><use href="#i-mas"/></svg> Nueva promoción</button>',
+  info:'<button class="btn btn-1" id="guardarInfo"><svg><use href="#i-ok"/></svg> Guardar información</button>',
 };
 
 function irA(v){
@@ -205,6 +205,8 @@ $('#bulk').addEventListener('click', e => {
    ========================================================== */
 let editId = null;   // null = producto nuevo
 let form = null;     // estado del formulario en edición
+let modo = 'producto';   // 'producto' | 'promo' — qué guarda el botón del cajón
+let editPromoId = null;  // null = promo nueva
 
 function estadoDesde(f){
   const variantes = f?.variantes ?? [];
@@ -326,6 +328,7 @@ function cajonCargando(){
 }
 
 function abrirCajon(it){
+  modo = 'producto';
   editId = it ? it.id : null;
   $('#cjTit').textContent = editId ? 'Editar producto' : 'Nuevo producto';
   $('#velo').classList.add('on');
@@ -348,7 +351,11 @@ $('#velo').addEventListener('click', cerrarCajon);
 $('#cerrarCajon').addEventListener('click', cerrarCajon);
 $('#cancelar').addEventListener('click', cerrarCajon);
 document.addEventListener('keydown', e => e.key === 'Escape' && cerrarCajon());
-$('#tAcc').addEventListener('click', e => { if (e.target.closest('#nuevo')) abrirCajon(null); });
+$('#tAcc').addEventListener('click', e => {
+  if (e.target.closest('#nuevo')) abrirCajon(null);
+  if (e.target.closest('#nuevaPromo')) abrirPromo(null);
+  if (e.target.closest('#guardarInfo')) guardarInfo();
+});
 
 // Interacciones dentro del cajón
 $('#cajonCpo').addEventListener('click', e => {
@@ -379,9 +386,10 @@ $('#cajonCpo').addEventListener('keydown', e => {
     if (v){ form.op.items.push(v); $('#f-chips').innerHTML = htmlChips(form); $('#f-op-nueva').focus(); }
   }
 });
-// seleccionar / arrastrar la foto
+// seleccionar / arrastrar la foto  ·  mostrar/ocultar fechas de promo fija
 $('#cajonCpo').addEventListener('change', e => {
   if (e.target.id === 'f-foto-input' && e.target.files[0]) fijarFoto(e.target.files[0]);
+  if (e.target.id === 'pf-fija') $('#pf-fechas').hidden = e.target.checked;
 });
 $('#cajonCpo').addEventListener('dragover', e => { if (e.target.closest('#f-suelta')) e.preventDefault(); });
 $('#cajonCpo').addEventListener('drop', e => {
@@ -423,6 +431,8 @@ function recolectar(){
 }
 
 $('#guardar').addEventListener('click', () => {
+  if (modo === 'promo') { guardarPromo(); return; }
+
   const payload = recolectar();
   if (!payload.nombre) { avisar('El nombre es obligatorio', true); return; }
   if (!payload.variantes.length) { avisar('Falta al menos un precio', true); return; }
@@ -474,39 +484,187 @@ function aplicarProducto(pid, prod){
 }
 
 /* ==========================================================
-   Categorías
+   Categorías — toggle de visible + reordenar (arrastrando)
    ========================================================== */
-$('#listaCat').innerHTML = CATS.map(c => `
-  <div style="display:flex;align-items:center;gap:12px;padding:11px 0;
-    border-bottom:1px solid var(--linea-2)">
-    <span style="color:var(--linea);cursor:grab;font-size:15px" aria-hidden="true">⣿</span>
-    <span style="flex:1;font-size:14px">${esc(c.nombre)}</span>
-    <span class="pill">${P.filter(p=>p.s===c.nombre).length} prod.</span>
-    <label class="sw"><input type="checkbox" checked><span class="pista"></span></label>
-  </div>`).join('');
+function pintarCategorias(){
+  $('#listaCat').innerHTML = CATS.map((c, i) => `
+    <div class="cat-row" draggable="true" data-id="${c.id}" data-i="${i}"
+      style="display:flex;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid var(--linea-2)">
+      <span style="color:var(--linea);cursor:grab;font-size:15px" aria-hidden="true">⣿</span>
+      <span style="flex:1;font-size:14px">${esc(c.nombre)}</span>
+      <span class="pill">${P.filter(p=>p.s===c.nombre).length} prod.</span>
+      <label class="sw"><input type="checkbox" class="cat-vis" ${c.visible?'checked':''}
+        aria-label="Visibilidad de ${esc(c.nombre)}"><span class="pista"></span></label>
+    </div>`).join('');
+}
+pintarCategorias();
+
+$('#listaCat').addEventListener('change', e => {
+  if (!e.target.classList.contains('cat-vis')) return;
+  const c = CATS.find(x => x.id == e.target.closest('.cat-row').dataset.id);
+  const cb = e.target, quiere = cb.checked;
+  cb.disabled = true;
+  fetch(`/panel/categorias/${c.id}/visibilidad`, { method:'PATCH', headers: cab() })
+    .then(r => { if (!r.ok) throw new Error(); return r.json(); })
+    .then(d => { c.visible = d.visible; avisar(d.mensaje); })
+    .catch(() => { cb.checked = !quiere; avisar('No se pudo guardar', true); })
+    .finally(() => { cb.disabled = false; });
+});
+
+let dragI = null;
+$('#listaCat').addEventListener('dragstart', e => {
+  const row = e.target.closest('.cat-row'); if (!row) return;
+  dragI = +row.dataset.i; e.dataTransfer.effectAllowed = 'move';
+});
+$('#listaCat').addEventListener('dragover', e => e.preventDefault());
+$('#listaCat').addEventListener('drop', e => {
+  e.preventDefault();
+  const row = e.target.closest('.cat-row');
+  if (!row || dragI === null) return;
+  const dropI = +row.dataset.i;
+  if (dropI === dragI) { dragI = null; return; }
+  const [movida] = CATS.splice(dragI, 1);
+  CATS.splice(dropI, 0, movida);
+  dragI = null;
+  pintarCategorias();
+  fetch('/panel/categorias/orden', {
+    method:'POST', headers: cab({ 'Content-Type':'application/json' }),
+    body: JSON.stringify({ ids: CATS.map(c => c.id) }),
+  })
+    .then(r => { if (!r.ok) throw new Error(); avisar('Orden guardado'); })
+    .catch(() => avisar('No se pudo guardar el orden', true));
+});
 
 /* ==========================================================
-   Promociones
+   Promociones — toggle activa + crear/editar/borrar
    ========================================================== */
 const ETQ = {act:['est-act','Activa'], prog:['est-prog','Programada'], ven:['est-ven','Vencida']};
-$('#promoGrid').innerHTML = PROMOS.map(p => `
-  <article class="pcard">
-    <div class="cab" style="background:${tinte(p.t)}">
-      <span class="est ${ETQ[p.est][0]}">${ETQ[p.est][1]}</span>${bean}
-    </div>
-    <div class="cpo">
-      <h3>${esc(p.t)}</h3>
-      <p>${esc(p.d)}</p>
-      <div class="fechas"><span>${esc(p.ini)} — ${esc(p.fin)}</span>
-        <label class="sw"><input type="checkbox" ${p.est==='act'?'checked':''}><span class="pista"></span></label>
+
+function pintarPromos(){
+  $('#promoGrid').innerHTML = PROMOS.map(p => `
+    <article class="pcard" data-id="${p.id}">
+      <div class="cab" style="background:${tinte(p.t)}">
+        <span class="est ${ETQ[p.est][0]}">${ETQ[p.est][1]}</span>${bean}
       </div>
-      <div class="pie">
-        <button class="btn" style="flex:1;justify-content:center">
-          <svg><use href="#i-lapiz"/></svg> Editar</button>
-        <button class="ico-b b-del" aria-label="Eliminar promoción"><svg><use href="#i-bote"/></svg></button>
+      <div class="cpo">
+        <h3>${esc(p.t)}</h3>
+        <p>${esc(p.d)}</p>
+        <div class="fechas"><span>${esc(p.ini)} — ${esc(p.fin)}</span>
+          <label class="sw"><input type="checkbox" class="promo-activa" ${p.activa?'checked':''}
+            aria-label="Activar ${esc(p.t)}"><span class="pista"></span></label>
+        </div>
+        <div class="pie">
+          <button class="btn promo-edit" style="flex:1;justify-content:center">
+            <svg><use href="#i-lapiz"/></svg> Editar</button>
+          <button class="ico-b b-del" aria-label="Eliminar promoción"><svg><use href="#i-bote"/></svg></button>
+        </div>
+      </div>
+    </article>`).join('') || '<div class="vacio"><b>Sin promociones</b>Crea la primera con el botón de arriba.</div>';
+}
+pintarPromos();
+
+$('#promoGrid').addEventListener('change', e => {
+  if (!e.target.classList.contains('promo-activa')) return;
+  const p = PROMOS.find(x => x.id == e.target.closest('.pcard').dataset.id);
+  const cb = e.target, quiere = cb.checked;
+  cb.disabled = true;
+  fetch(`/panel/promociones/${p.id}/activa`, { method:'PATCH', headers: cab() })
+    .then(r => { if (!r.ok) throw new Error(); return r.json(); })
+    .then(d => { Object.assign(p, d.promocion); avisar(d.mensaje); pintarPromos(); })
+    .catch(() => { cb.checked = !quiere; cb.disabled = false; avisar('No se pudo guardar', true); });
+});
+
+$('#promoGrid').addEventListener('click', e => {
+  const card = e.target.closest('.pcard'); if (!card) return;
+  const p = PROMOS.find(x => x.id == card.dataset.id);
+  if (e.target.closest('.promo-edit')) abrirPromo(p);
+  if (e.target.closest('.b-del')){
+    if (!confirm(`¿Eliminar la promoción “${p.t}”?`)) return;
+    fetch(`/panel/promociones/${p.id}`, { method:'DELETE', headers: cab() })
+      .then(r => { if (!r.ok) throw new Error(); return r.json(); })
+      .then(() => { PROMOS.splice(PROMOS.indexOf(p),1); avisar('Promoción eliminada'); pintarPromos(); $('#cntPromo').textContent = PROMOS.length; })
+      .catch(() => avisar('No se pudo eliminar', true));
+  }
+});
+
+function abrirPromo(p){
+  modo = 'promo';
+  editPromoId = p ? p.id : null;
+  $('#cjTit').textContent = editPromoId ? 'Editar promoción' : 'Nueva promoción';
+  const d = p || { t:'', d:'', fija:false, activa:true, inicia:'', termina:'' };
+  $('#cajonCpo').innerHTML = `
+    <div class="campo"><label>Título</label>
+      <input id="pf-titulo" value="${esc(d.t)}" placeholder="Ej. Martes de bisquet"></div>
+    <div class="campo"><label>Descripción</label>
+      <textarea id="pf-desc" placeholder="Qué incluye la promo">${esc(d.d)}</textarea></div>
+    <div class="fila-sw">
+      <div><b>Promoción fija</b><small>Sin fecha de vencimiento (ej. cada martes)</small></div>
+      <label class="sw"><input id="pf-fija" type="checkbox" ${d.fija?'checked':''}><span class="pista"></span></label>
+    </div>
+    <div class="campo" id="pf-fechas" ${d.fija?'hidden':''} style="margin-top:12px">
+      <label>Vigencia</label>
+      <div class="dos">
+        <div><input id="pf-inicia" type="date" value="${d.inicia||''}" aria-label="Inicia"></div>
+        <div><input id="pf-fin" type="date" value="${d.termina||''}" aria-label="Termina"></div>
       </div>
     </div>
-  </article>`).join('') || '<div class="vacio"><b>Sin promociones</b>Crea la primera con el botón de arriba.</div>';
+    <div class="fila-sw" style="margin-top:12px">
+      <div><b>Activa</b><small>Se muestra en el menú cuando está vigente</small></div>
+      <label class="sw"><input id="pf-activa" type="checkbox" ${d.activa?'checked':''}><span class="pista"></span></label>
+    </div>`;
+  $('#velo').classList.add('on');
+  $('#cajon').classList.add('on');
+}
+
+function guardarPromo(){
+  const payload = {
+    titulo: $('#pf-titulo').value.trim(),
+    descripcion: $('#pf-desc').value.trim() || null,
+    fija: $('#pf-fija').checked,
+    activa: $('#pf-activa').checked,
+    inicia: $('#pf-inicia').value || null,
+    termina: $('#pf-fin').value || null,
+  };
+  if (!payload.titulo){ avisar('El título es obligatorio', true); return; }
+  if (!payload.fija && (!payload.inicia || !payload.termina)){ avisar('Una promo de temporada necesita fechas', true); return; }
+
+  const btn = $('#guardar'); btn.disabled = true;
+  const url = editPromoId ? `/panel/promociones/${editPromoId}` : '/panel/promociones';
+  const method = editPromoId ? 'PUT' : 'POST';
+  fetch(url, { method, headers: cab({ 'Content-Type':'application/json' }), body: JSON.stringify(payload) })
+    .then(async r => {
+      if (r.status === 422){ const e = await r.json(); throw new Error(Object.values(e.errors)[0][0]); }
+      if (!r.ok) throw new Error('No se pudo guardar');
+      return r.json();
+    })
+    .then(d => {
+      if (editPromoId){ const i = PROMOS.findIndex(x => x.id === editPromoId); if (i >= 0) PROMOS[i] = d.promocion; }
+      else PROMOS.push(d.promocion);
+      avisar(d.mensaje); cerrarCajon(); pintarPromos(); $('#cntPromo').textContent = PROMOS.length;
+    })
+    .catch(err => avisar(err.message || 'No se pudo guardar', true))
+    .finally(() => { btn.disabled = false; });
+}
+
+/* ==========================================================
+   Información (ajustes) — guardar datos del negocio
+   ========================================================== */
+function guardarInfo(){
+  const val = id => { const el = $(id); return el ? el.value.trim() : null; };
+  const payload = {
+    nombre: val('#a-nombre'), frase: val('#a-frase'), direccion: val('#a-direccion'),
+    maps: val('#a-maps'), whatsapp: val('#a-whatsapp'), wa_msg: val('#a-wa_msg'),
+    social: val('#a-social'),
+    color_principal: $('#a-color_principal').value, color_acento: $('#a-color_acento').value,
+    color_ingr: $('#a-color_ingr').value, color_fondo: $('#a-color_fondo').value,
+  };
+  const btn = $('#guardarInfo'); if (btn) btn.disabled = true;
+  fetch('/panel/ajustes', { method:'PUT', headers: cab({ 'Content-Type':'application/json' }), body: JSON.stringify(payload) })
+    .then(r => { if (!r.ok) throw new Error(); return r.json(); })
+    .then(d => avisar(d.mensaje))
+    .catch(() => avisar('No se pudo guardar', true))
+    .finally(() => { if (btn) btn.disabled = false; });
+}
 
 /* ==========================================================
    Horarios

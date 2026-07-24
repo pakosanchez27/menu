@@ -34,4 +34,45 @@ class Promocion extends Model
               });
         });
     }
+
+    /**
+     * Estado para el panel: act (vigente) | prog (programada) | ven (vencida/inactiva).
+     */
+    public function estado(): string
+    {
+        if (! $this->activa) {
+            return 'ven';
+        }
+        if ($this->fija) {
+            return 'act';
+        }
+        $hoy = now()->startOfDay();
+        if ($this->inicia && $this->inicia->gt($hoy)) {
+            return 'prog';
+        }
+        if ($this->termina && $this->termina->lt($hoy)) {
+            return 'ven';
+        }
+
+        return 'act';
+    }
+
+    /**
+     * Forma que consume el panel (tarjetas + formulario de edición).
+     */
+    public function paraPanel(): array
+    {
+        return [
+            'id'      => $this->id,
+            't'       => $this->titulo,
+            'd'       => $this->descripcion ?? '',
+            'fija'    => (bool) $this->fija,
+            'activa'  => (bool) $this->activa,
+            'inicia'  => optional($this->inicia)->format('Y-m-d'),
+            'termina' => optional($this->termina)->format('Y-m-d'),
+            'ini'     => $this->fija ? 'Fija' : (optional($this->inicia)->format('d/m/Y') ?? '—'),
+            'fin'     => $this->fija ? 'Sin vencimiento' : (optional($this->termina)->format('d/m/Y') ?? '—'),
+            'est'     => $this->estado(),
+        ];
+    }
 }

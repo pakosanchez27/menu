@@ -11,9 +11,11 @@ class PanelController extends Controller
 {
     public function index()
     {
-        // Categorías ordenadas: {id, nombre} para el filtro y el select del cajón.
+        // Categorías ordenadas: {id, nombre, visible} para filtro, select y la vista Categorías.
         $categorias = Categoria::orderBy('grupo_id')->orderBy('orden')->get();
-        $cats = $categorias->map(fn (Categoria $c) => ['id' => $c->id, 'nombre' => $c->nombre])->values();
+        $cats = $categorias->map(fn (Categoria $c) => [
+            'id' => $c->id, 'nombre' => $c->nombre, 'visible' => (bool) $c->visible,
+        ])->values();
 
         // Productos en el formato que consume panel.js (mismo shape del mockup).
         $productos = Producto::with(['categoria', 'variantes', 'gruposOpcion.opciones'])
@@ -23,16 +25,7 @@ class PanelController extends Controller
             ->values();
 
         // Promociones con su estado calculado (activa / programada / vencida).
-        $promos = Promocion::orderBy('orden')->get()->map(function (Promocion $pr) {
-            return [
-                'id'  => $pr->id,
-                't'   => $pr->titulo,
-                'd'   => $pr->descripcion ?? '',
-                'ini' => $pr->fija ? 'Fija' : optional($pr->inicia)->format('d M') ?? '—',
-                'fin' => $pr->fija ? 'Sin vencimiento' : optional($pr->termina)->format('d M') ?? '—',
-                'est' => $this->estadoPromo($pr),
-            ];
-        })->values();
+        $promos = Promocion::orderBy('orden')->get()->map->paraPanel()->values();
 
         $ajustes = Ajuste::pluck('valor', 'clave');
 
@@ -51,24 +44,5 @@ class PanelController extends Controller
             'cntCategorias' => $categorias->count(),
             'cntPromos'     => $promos->count(),
         ]);
-    }
-
-    private function estadoPromo(Promocion $pr): string
-    {
-        if (! $pr->activa) {
-            return 'ven';
-        }
-        if ($pr->fija) {
-            return 'act';
-        }
-        $hoy = now()->startOfDay();
-        if ($pr->inicia && $pr->inicia->gt($hoy)) {
-            return 'prog';
-        }
-        if ($pr->termina && $pr->termina->lt($hoy)) {
-            return 'ven';
-        }
-
-        return 'act';
     }
 }

@@ -1,9 +1,12 @@
 <?php
 
+use App\Http\Controllers\AjusteController;
+use App\Http\Controllers\CategoriaController;
 use App\Http\Controllers\MenuController;
 use App\Http\Controllers\PanelController;
 use App\Http\Controllers\ProductoController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\PromocionController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', [MenuController::class, 'index'])->name('menu');
@@ -23,6 +26,21 @@ Route::middleware('auth')->prefix('panel')->name('panel.')->group(function () {
         ->name('productos.disp');
     Route::post('productos/masivo', [ProductoController::class, 'masivo'])->name('productos.masivo');
     Route::delete('productos/{producto}', [ProductoController::class, 'destroy'])->name('productos.destroy');
+
+    // Categorías
+    Route::patch('categorias/{categoria}/visibilidad', [CategoriaController::class, 'visibilidad'])
+        ->name('categorias.visibilidad');
+    Route::post('categorias/orden', [CategoriaController::class, 'reordenar'])->name('categorias.orden');
+
+    // Promociones
+    Route::post('promociones', [PromocionController::class, 'store'])->name('promociones.store');
+    Route::get('promociones/{promocion}/edicion', [PromocionController::class, 'edicion'])->name('promociones.edicion');
+    Route::put('promociones/{promocion}', [PromocionController::class, 'update'])->name('promociones.update');
+    Route::patch('promociones/{promocion}/activa', [PromocionController::class, 'activa'])->name('promociones.activa');
+    Route::delete('promociones/{promocion}', [PromocionController::class, 'destroy'])->name('promociones.destroy');
+
+    // Información (ajustes)
+    Route::put('ajustes', [AjusteController::class, 'update'])->name('ajustes.update');
 });
 
 Route::middleware('auth')->group(function () {

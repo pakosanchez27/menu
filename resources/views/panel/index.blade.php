@@ -167,24 +167,24 @@
       <div class="paneles">
         <div class="panel">
           <h2>Datos del negocio</h2>
-          <div class="campo"><label>Nombre</label><input value="{{ $ajustes['nombre'] ?? 'La tierra del café' }}"></div>
+          <div class="campo"><label>Nombre</label><input id="a-nombre" value="{{ $ajustes['nombre'] ?? 'La tierra del café' }}"></div>
           <div class="campo"><label>Frase corta</label>
-            <input value="{{ $ajustes['frase'] ?? 'Todo nuestro menú, siempre al día' }}">
+            <input id="a-frase" value="{{ $ajustes['frase'] ?? 'Todo nuestro menú, siempre al día' }}">
             <p class="ayuda">Se muestra debajo del logotipo en el menú.</p></div>
           <div class="campo"><label>Dirección</label>
-            <textarea>{{ $ajustes['direccion'] ?? "Av. Ejemplo 123, Col. Centro\nCd. Nezahualcóyotl, Estado de México" }}</textarea></div>
-          <div class="campo"><label>Link de Google Maps</label><input value="{{ $ajustes['maps'] ?? '' }}" placeholder="https://maps.app.goo.gl/…"></div>
+            <textarea id="a-direccion">{{ $ajustes['direccion'] ?? "Av. Ejemplo 123, Col. Centro\nCd. Nezahualcóyotl, Estado de México" }}</textarea></div>
+          <div class="campo"><label>Link de Google Maps</label><input id="a-maps" value="{{ $ajustes['maps'] ?? '' }}" placeholder="https://maps.app.goo.gl/…"></div>
         </div>
 
         <div class="panel">
           <h2>Contacto y WhatsApp</h2>
           <div class="campo"><label>WhatsApp de pedidos</label>
-            <input value="{{ $ajustes['whatsapp'] ?? '55 0000 0000' }}">
+            <input id="a-whatsapp" value="{{ $ajustes['whatsapp'] ?? '55 0000 0000' }}">
             <p class="ayuda">Este número recibe los pedidos del botón verde.</p></div>
           <div class="campo"><label>Mensaje pre-llenado</label>
-            <textarea>{{ $ajustes['wa_msg'] ?? '¡Hola La tierra del café! Quiero hacer un pedido:' }}</textarea>
+            <textarea id="a-wa_msg">{{ $ajustes['wa_msg'] ?? '¡Hola La tierra del café! Quiero hacer un pedido:' }}</textarea>
             <p class="ayuda">Es lo que aparece escrito cuando el cliente abre WhatsApp.</p></div>
-          <div class="campo"><label>Instagram / Facebook</label><input value="{{ $ajustes['social'] ?? '@latierradelcafe' }}"></div>
+          <div class="campo"><label>Instagram / Facebook</label><input id="a-social" value="{{ $ajustes['social'] ?? '@latierradelcafe' }}"></div>
         </div>
 
         <div class="panel">
@@ -203,10 +203,10 @@
           </div>
           <div class="campo"><label>Colores de la marca</label>
             <div class="colores">
-              <div class="color-c"><input type="color" value="{{ $ajustes['color_principal'] ?? '#3B2416' }}" aria-label="Color principal"><small>Principal</small></div>
-              <div class="color-c"><input type="color" value="{{ $ajustes['color_acento'] ?? '#E08A3C' }}" aria-label="Color de acento"><small>Acento</small></div>
-              <div class="color-c"><input type="color" value="{{ $ajustes['color_ingr'] ?? '#D9542B' }}" aria-label="Color de ingredientes"><small>Ingredientes</small></div>
-              <div class="color-c"><input type="color" value="{{ $ajustes['color_fondo'] ?? '#F7F4F1' }}" aria-label="Color de fondo"><small>Fondo</small></div>
+              <div class="color-c"><input id="a-color_principal" type="color" value="{{ $ajustes['color_principal'] ?? '#3B2416' }}" aria-label="Color principal"><small>Principal</small></div>
+              <div class="color-c"><input id="a-color_acento" type="color" value="{{ $ajustes['color_acento'] ?? '#E08A3C' }}" aria-label="Color de acento"><small>Acento</small></div>
+              <div class="color-c"><input id="a-color_ingr" type="color" value="{{ $ajustes['color_ingr'] ?? '#D9542B' }}" aria-label="Color de ingredientes"><small>Ingredientes</small></div>
+              <div class="color-c"><input id="a-color_fondo" type="color" value="{{ $ajustes['color_fondo'] ?? '#F7F4F1' }}" aria-label="Color de fondo"><small>Fondo</small></div>
             </div>
             <p class="ayuda">El menú toma estos colores al instante. No hace falta tocar código.</p>
           </div>
