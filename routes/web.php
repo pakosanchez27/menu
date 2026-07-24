@@ -1,13 +1,12 @@
 <?php
 
+use App\Http\Controllers\MenuController;
 use App\Http\Controllers\PanelController;
 use App\Http\Controllers\ProductoController;
 use App\Http\Controllers\ProfileController;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/', function () {
-    return view('welcome');
-});
+Route::get('/', [MenuController::class, 'index'])->name('menu');
 
 // El dashboard de Breeze redirige al panel del negocio.
 Route::get('/dashboard', fn () => redirect()->route('panel.inicio'))

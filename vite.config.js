@@ -7,6 +7,7 @@ export default defineConfig({
             input: [
                 'resources/css/app.css', 'resources/js/app.js',
                 'resources/css/panel.css', 'resources/js/panel.js',
+                'resources/css/public.css', 'resources/js/public.js',
             ],
             refresh: true,
         }),
