@@ -16,6 +16,9 @@ Route::get('/dashboard', fn () => redirect()->route('panel.inicio'))
 Route::middleware('auth')->prefix('panel')->name('panel.')->group(function () {
     Route::get('/', [PanelController::class, 'index'])->name('inicio');
 
+    Route::post('productos', [ProductoController::class, 'store'])->name('productos.store');
+    Route::get('productos/{producto}/edicion', [ProductoController::class, 'edicion'])->name('productos.edicion');
+    Route::put('productos/{producto}', [ProductoController::class, 'update'])->name('productos.update');
     Route::patch('productos/{producto}/disponibilidad', [ProductoController::class, 'disponibilidad'])
         ->name('productos.disp');
     Route::post('productos/masivo', [ProductoController::class, 'masivo'])->name('productos.masivo');

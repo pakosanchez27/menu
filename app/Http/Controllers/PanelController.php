@@ -11,43 +11,15 @@ class PanelController extends Controller
 {
     public function index()
     {
-        // Categorías ordenadas (para el filtro y el select del cajón).
+        // Categorías ordenadas: {id, nombre} para el filtro y el select del cajón.
         $categorias = Categoria::orderBy('grupo_id')->orderBy('orden')->get();
-        $cats = $categorias->pluck('nombre')->values();
+        $cats = $categorias->map(fn (Categoria $c) => ['id' => $c->id, 'nombre' => $c->nombre])->values();
 
         // Productos en el formato que consume panel.js (mismo shape del mockup).
         $productos = Producto::with(['categoria', 'variantes', 'gruposOpcion.opciones'])
             ->orderBy('categoria_id')->orderBy('orden')->orderBy('id')
             ->get()
-            ->map(function (Producto $p) {
-                $data = [
-                    'id'        => $p->id,
-                    's'         => $p->categoria->nombre,
-                    'n'         => $p->nombre,
-                    'c'         => $p->contiene_cafe ? 1 : 0,
-                    'out'       => $p->disponible ? 0 : 1,
-                    'destacado' => $p->destacado ? 1 : 0,
-                ];
-
-                if ($p->ingredientes) {
-                    $data['ing'] = $p->ingredientes;
-                }
-
-                // Precio único (una variante con etiqueta vacía) vs. varias variantes.
-                $vars = $p->variantes;
-                if ($vars->count() === 1 && $vars->first()->etiqueta === '') {
-                    $data['p'] = $this->num($vars->first()->precio);
-                } else {
-                    $data['pv'] = $vars->map(fn ($v) => [$v->etiqueta, $this->num($v->precio)])->all();
-                }
-
-                $ops = $p->gruposOpcion->flatMap->opciones->pluck('nombre')->values()->all();
-                if ($ops) {
-                    $data['op'] = $ops;
-                }
-
-                return $data;
-            })
+            ->map(fn (Producto $p) => $p->paraPanel())
             ->values();
 
         // Promociones con su estado calculado (activa / programada / vencida).
@@ -79,11 +51,6 @@ class PanelController extends Controller
             'cntCategorias' => $categorias->count(),
             'cntPromos'     => $promos->count(),
         ]);
-    }
-
-    private function num($valor): float
-    {
-        return (float) $valor;
     }
 
     private function estadoPromo(Promocion $pr): string

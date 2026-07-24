@@ -107,4 +107,93 @@ class PanelTest extends TestCase
             ->postJson('/panel/productos/masivo', ['accion' => 'hackear', 'ids' => [$prod->id]])
             ->assertStatus(422);
     }
+
+    public function test_edicion_devuelve_los_datos_completos(): void
+    {
+        $user = User::factory()->create();
+        $prod = $this->productoDePrueba('Latte');
+
+        $this->actingAs($user)
+            ->getJson("/panel/productos/{$prod->id}/edicion")
+            ->assertOk()
+            ->assertJson([
+                'id'           => $prod->id,
+                'nombre'       => 'Latte',
+                'categoria_id' => $prod->categoria_id,
+            ])
+            ->assertJsonStructure(['nombre', 'categoria_id', 'variantes', 'grupo_opcion']);
+    }
+
+    public function test_crear_producto_con_variantes_y_opciones(): void
+    {
+        $user = User::factory()->create();
+        $grupo = Grupo::create(['nombre' => 'Café', 'slug' => 'cafe', 'orden' => 0]);
+        $cat = Categoria::create(['grupo_id' => $grupo->id, 'nombre' => 'Lattes', 'orden' => 0]);
+
+        $payload = [
+            'nombre' => 'Latte Nuevo', 'categoria_id' => $cat->id, 'ingredientes' => 'rico',
+            'disponible' => true, 'contiene_cafe' => true, 'destacado' => false,
+            'variantes' => [
+                ['etiqueta' => 'Caliente', 'precio' => 50],
+                ['etiqueta' => 'Frío', 'precio' => 60],
+            ],
+            'grupos_opcion' => [[
+                'titulo' => 'Esencia', 'min' => 0, 'max' => 1,
+                'opciones' => [['nombre' => 'Vainilla', 'precio_extra' => 0]],
+            ]],
+        ];
+
+        $this->actingAs($user)
+            ->postJson('/panel/productos', $payload)
+            ->assertStatus(201)
+            ->assertJson(['ok' => true]);
+
+        $prod = Producto::where('nombre', 'Latte Nuevo')->first();
+        $this->assertNotNull($prod);
+        $this->assertTrue($prod->contiene_cafe);
+        $this->assertCount(2, $prod->variantes);
+        $this->assertCount(1, $prod->gruposOpcion);
+        $this->assertEquals('Vainilla', $prod->gruposOpcion->first()->opciones->first()->nombre);
+    }
+
+    public function test_actualizar_reemplaza_variantes_y_quita_opciones(): void
+    {
+        $user = User::factory()->create();
+        $prod = $this->productoDePrueba();
+        // Le agregamos un grupo de opciones para verificar que se elimina al actualizar.
+        $prod->gruposOpcion()->create(['titulo' => 'X', 'min' => 1, 'max' => 1])
+            ->opciones()->create(['nombre' => 'A', 'precio_extra' => 0]);
+
+        $payload = [
+            'nombre' => 'Espresso Editado', 'categoria_id' => $prod->categoria_id,
+            'disponible' => true, 'contiene_cafe' => false, 'destacado' => false,
+            'variantes' => [['etiqueta' => '', 'precio' => 99]],
+            'grupos_opcion' => [],
+        ];
+
+        $this->actingAs($user)
+            ->putJson("/panel/productos/{$prod->id}", $payload)
+            ->assertOk()
+            ->assertJson(['ok' => true]);
+
+        $prod->refresh();
+        $this->assertEquals('Espresso Editado', $prod->nombre);
+        $this->assertCount(1, $prod->variantes);
+        $this->assertEquals('99.00', $prod->variantes->first()->precio);
+        $this->assertCount(0, $prod->gruposOpcion);
+    }
+
+    public function test_crear_producto_sin_precio_falla(): void
+    {
+        $user = User::factory()->create();
+        $grupo = Grupo::create(['nombre' => 'Café', 'slug' => 'cafe', 'orden' => 0]);
+        $cat = Categoria::create(['grupo_id' => $grupo->id, 'nombre' => 'Lattes', 'orden' => 0]);
+
+        $this->actingAs($user)
+            ->postJson('/panel/productos', [
+                'nombre' => 'Sin precio', 'categoria_id' => $cat->id, 'variantes' => [],
+            ])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('variantes');
+    }
 }

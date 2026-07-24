@@ -45,4 +45,70 @@ class Producto extends Model
     {
         return $q->where('contiene_cafe', false);
     }
+
+    /**
+     * Forma compacta que consume la tabla del panel (panel.js -> window.__PANEL.P).
+     * Mismo shape del mockup: n, s, p|pv, c, out, destacado, ing, op.
+     */
+    public function paraPanel(): array
+    {
+        $this->loadMissing(['categoria', 'variantes', 'gruposOpcion.opciones']);
+
+        $data = [
+            'id'        => $this->id,
+            's'         => $this->categoria->nombre,
+            'n'         => $this->nombre,
+            'c'         => $this->contiene_cafe ? 1 : 0,
+            'out'       => $this->disponible ? 0 : 1,
+            'destacado' => $this->destacado ? 1 : 0,
+        ];
+
+        if ($this->ingredientes) {
+            $data['ing'] = $this->ingredientes;
+        }
+
+        $vars = $this->variantes;
+        if ($vars->count() === 1 && $vars->first()->etiqueta === '') {
+            $data['p'] = (float) $vars->first()->precio;
+        } else {
+            $data['pv'] = $vars->map(fn ($v) => [$v->etiqueta, (float) $v->precio])->all();
+        }
+
+        $ops = $this->gruposOpcion->flatMap->opciones->pluck('nombre')->values()->all();
+        if ($ops) {
+            $data['op'] = $ops;
+        }
+
+        return $data;
+    }
+
+    /**
+     * Forma completa que consume el cajón de edición (todos los campos editables).
+     */
+    public function paraFormulario(): array
+    {
+        $this->loadMissing(['variantes', 'gruposOpcion.opciones']);
+        $grupo = $this->gruposOpcion->first();
+
+        return [
+            'id'            => $this->id,
+            'nombre'        => $this->nombre,
+            'categoria_id'  => $this->categoria_id,
+            'ingredientes'  => $this->ingredientes,
+            'contiene_cafe' => (bool) $this->contiene_cafe,
+            'disponible'    => (bool) $this->disponible,
+            'destacado'     => (bool) $this->destacado,
+            'variantes'     => $this->variantes
+                ->map(fn ($v) => ['etiqueta' => $v->etiqueta, 'precio' => (float) $v->precio])
+                ->all(),
+            'grupo_opcion'  => $grupo ? [
+                'titulo'   => $grupo->titulo,
+                'min'      => $grupo->min,
+                'max'      => $grupo->max,
+                'opciones' => $grupo->opciones
+                    ->map(fn ($o) => ['nombre' => $o->nombre, 'precio_extra' => (float) $o->precio_extra])
+                    ->all(),
+            ] : null,
+        ];
+    }
 }

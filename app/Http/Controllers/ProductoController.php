@@ -2,12 +2,102 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\GuardarProductoRequest;
 use App\Models\Producto;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 
 class ProductoController extends Controller
 {
+    /**
+     * Datos completos de un producto para el cajón de edición.
+     */
+    public function edicion(Producto $producto)
+    {
+        return response()->json($producto->paraFormulario());
+    }
+
+    /**
+     * Crea un producto nuevo con sus variantes y grupos de opciones.
+     */
+    public function store(GuardarProductoRequest $request)
+    {
+        $producto = DB::transaction(function () use ($request) {
+            $orden = (int) Producto::where('categoria_id', $request->categoria_id)->max('orden');
+            $producto = new Producto(['orden' => $orden + 1]);
+            $this->guardar($producto, $request);
+
+            return $producto;
+        });
+
+        Cache::forget('menu_publico');
+
+        return response()->json([
+            'ok'       => true,
+            'mensaje'  => "{$producto->nombre} se creó",
+            'producto' => $producto->fresh()->paraPanel(),
+        ], 201);
+    }
+
+    /**
+     * Actualiza un producto existente (reemplaza sus variantes y opciones).
+     */
+    public function update(GuardarProductoRequest $request, Producto $producto)
+    {
+        DB::transaction(fn () => $this->guardar($producto, $request));
+
+        Cache::forget('menu_publico');
+
+        return response()->json([
+            'ok'       => true,
+            'mensaje'  => "{$producto->nombre} se actualizó",
+            'producto' => $producto->fresh()->paraPanel(),
+        ]);
+    }
+
+    /**
+     * Lógica compartida de guardado. Reemplaza variantes y grupos de opciones
+     * por completo (es más simple y seguro que hacer diff; son pocos registros).
+     */
+    private function guardar(Producto $producto, GuardarProductoRequest $request): void
+    {
+        $producto->fill([
+            'categoria_id'  => $request->categoria_id,
+            'nombre'        => $request->nombre,
+            'ingredientes'  => $request->ingredientes,
+            'contiene_cafe' => $request->boolean('contiene_cafe'),
+            'disponible'    => $request->boolean('disponible'),
+            'destacado'     => $request->boolean('destacado'),
+        ])->save();
+
+        // Variantes
+        $producto->variantes()->delete();
+        foreach ($request->variantes as $i => $v) {
+            $producto->variantes()->create([
+                'etiqueta' => $v['etiqueta'] ?? '',
+                'precio'   => $v['precio'],
+                'orden'    => $i,
+            ]);
+        }
+
+        // Grupos de opciones (las opciones caen por cascada al borrar el grupo).
+        $producto->gruposOpcion()->delete();
+        foreach ($request->grupos_opcion ?? [] as $g) {
+            $grupo = $producto->gruposOpcion()->create([
+                'titulo' => $g['titulo'],
+                'min'    => $g['min'],
+                'max'    => $g['max'],
+            ]);
+            foreach ($g['opciones'] as $o) {
+                $grupo->opciones()->create([
+                    'nombre'       => $o['nombre'],
+                    'precio_extra' => $o['precio_extra'],
+                ]);
+            }
+        }
+    }
+
     /**
      * Toggle de disponibilidad — el endpoint más usado del panel.
      * Devuelve JSON; el rollback ante fallo de red vive en el cliente (Alpine).
