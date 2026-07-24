@@ -98,8 +98,11 @@ select.sel{padding:9px 12px;border-radius:9px;border:1px solid var(--linea);
 .bulk .sp{flex:1}
 
 /* ============ tabla ============ */
+/* En desktop SIN overflow-x: así el encabezado sticky se posiciona respecto
+   al viewport (con overflow-x el contenedor se vuelve scroller y rompe el
+   sticky vertical). El scroll horizontal se activa solo en móvil (más abajo). */
 .tabla-caja{background:var(--papel);border:1px solid var(--linea);
-  border-radius:0 0 12px 12px;overflow-x:auto}
+  border-radius:0 0 12px 12px}
 table{width:100%;border-collapse:collapse;min-width:840px}
 thead th{position:sticky;top:74px;background:var(--fondo);z-index:10;
   font-size:11px;letter-spacing:.11em;text-transform:uppercase;color:var(--tenue);
@@ -250,6 +253,8 @@ tbody tr.agotado .miniF{filter:grayscale(1);opacity:.6}
   .hamb svg{width:19px;height:19px}
   .top{padding:14px 18px}
   .cuerpo{padding:18px 18px 60px}
+  /* En móvil la tabla (min-width 840px) sí necesita scroll horizontal. */
+  .tabla-caja{overflow-x:auto}
   thead th{top:70px}
   .dos{grid-template-columns:1fr}
 }
