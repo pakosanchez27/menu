@@ -79,6 +79,10 @@ class Producto extends Model
             $data['op'] = $ops;
         }
 
+        if ($this->foto_thumb) {
+            $data['thumb'] = asset($this->foto_thumb);
+        }
+
         return $data;
     }
 
@@ -98,6 +102,8 @@ class Producto extends Model
             'contiene_cafe' => (bool) $this->contiene_cafe,
             'disponible'    => (bool) $this->disponible,
             'destacado'     => (bool) $this->destacado,
+            'foto'          => $this->foto ? asset($this->foto) : null,
+            'thumb'         => $this->foto_thumb ? asset($this->foto_thumb) : null,
             'variantes'     => $this->variantes
                 ->map(fn ($v) => ['etiqueta' => $v->etiqueta, 'precio' => (float) $v->precio])
                 ->all(),

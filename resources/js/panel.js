@@ -97,7 +97,7 @@ function pintarTabla(){
         <td><input type="checkbox" class="chk fila-chk" ${it.sel?'checked':''} aria-label="Seleccionar ${esc(it.n)}"></td>
         <td>
           <div class="celda-prod">
-            <div class="miniF" style="background:${tinte(it.n)}">${bean}</div>
+            <div class="miniF" style="background:${tinte(it.n)}">${it.thumb ? `<img src="${it.thumb}" alt="" loading="lazy">` : bean}</div>
             <div>
               <div class="p-nom">${esc(it.n)}</div>
               ${it.ing?`<div class="p-sub">${esc(it.ing)}</div>`:
@@ -224,6 +224,8 @@ function estadoDesde(f){
     nombre: f?.nombre ?? '',
     categoria_id: f?.categoria_id ?? (CATS[0] && CATS[0].id),
     ing: f?.ingredientes ?? '',
+    thumb: f?.thumb ?? null,
+    fotoFile: null,
     tipo, precios,
     op: {
       titulo: g?.titulo ?? 'Elige una opción',
@@ -262,9 +264,12 @@ function renderCajon(st){
   $('#cajonCpo').innerHTML = `
     <div class="campo">
       <label>Foto del producto</label>
-      <div class="suelta"><svg><use href="#i-subir"/></svg>
-        Arrastra la foto o haz clic para elegirla<br>
-        <small style="font-size:11.5px">Se conecta en la fase de imágenes (WebP)</small></div>
+      <input type="file" id="f-foto-input" accept="image/jpeg,image/png,image/webp" hidden>
+      <div class="suelta" id="f-suelta">
+        ${st.thumb ? `<img src="${esc(st.thumb)}" alt="Foto actual">` : '<svg><use href="#i-subir"/></svg>'}
+        ${st.thumb ? 'Haz clic para cambiar la foto' : 'Arrastra la foto o haz clic para elegirla'}<br>
+        <small style="font-size:11.5px">Se optimiza y recorta sola a 800px · WebP</small>
+      </div>
     </div>
     <div class="campo"><label>Nombre</label>
       <input id="f-nombre" value="${esc(st.nombre)}" placeholder="Ej. Capuchino Cremoso"></div>
@@ -347,6 +352,9 @@ $('#tAcc').addEventListener('click', e => { if (e.target.closest('#nuevo')) abri
 
 // Interacciones dentro del cajón
 $('#cajonCpo').addEventListener('click', e => {
+  // abrir el selector de archivo al hacer clic en la zona de la foto
+  if (e.target.closest('#f-suelta')){ $('#f-foto-input').click(); return; }
+
   // cambiar tipo de precio (preservando lo capturado)
   const tab = e.target.closest('.tab-p');
   if (tab){
@@ -371,6 +379,22 @@ $('#cajonCpo').addEventListener('keydown', e => {
     if (v){ form.op.items.push(v); $('#f-chips').innerHTML = htmlChips(form); $('#f-op-nueva').focus(); }
   }
 });
+// seleccionar / arrastrar la foto
+$('#cajonCpo').addEventListener('change', e => {
+  if (e.target.id === 'f-foto-input' && e.target.files[0]) fijarFoto(e.target.files[0]);
+});
+$('#cajonCpo').addEventListener('dragover', e => { if (e.target.closest('#f-suelta')) e.preventDefault(); });
+$('#cajonCpo').addEventListener('drop', e => {
+  if (!e.target.closest('#f-suelta')) return;
+  e.preventDefault();
+  if (e.dataTransfer.files[0]) fijarFoto(e.dataTransfer.files[0]);
+});
+function fijarFoto(file){
+  form.fotoFile = file;
+  $('#f-suelta').innerHTML =
+    `<img src="${URL.createObjectURL(file)}" alt="Vista previa">Foto lista para subir<br>
+     <small style="font-size:11.5px">Se procesa al guardar</small>`;
+}
 
 function recolectar(){
   const variantes = [];
@@ -409,6 +433,7 @@ $('#guardar').addEventListener('click', () => {
   const btn = $('#guardar'); btn.disabled = true;
   const url = editId ? `${BASE}/${editId}` : BASE;
   const method = editId ? 'PUT' : 'POST';
+  const fotoFile = form.fotoFile;
 
   fetch(url, { method, headers: cab({ 'Content-Type':'application/json' }), body: JSON.stringify(payload) })
     .then(async r => {
@@ -416,21 +441,37 @@ $('#guardar').addEventListener('click', () => {
       if (!r.ok) throw new Error('No se pudo guardar');
       return r.json();
     })
-    .then(d => {
-      const nuevo = { sel:false, ...d.producto };
-      if (editId){
-        const i = P.findIndex(x => x.id === editId);
-        if (i >= 0) P[i] = nuevo;
-      } else {
-        P.push(nuevo);
+    .then(async d => {
+      const pid = d.producto.id;
+      let prod = d.producto;
+      let aviso = d.mensaje;
+      // Si se eligió foto, se sube ahora que el producto ya existe.
+      if (fotoFile){
+        try { prod = await subirFoto(pid, fotoFile); }
+        catch { aviso = 'Producto guardado, pero la foto falló'; }
       }
-      avisar(d.mensaje);
+      aplicarProducto(pid, prod);
+      avisar(aviso);
       cerrarCajon();
       pintarTabla();
     })
     .catch(err => avisar(err.message || 'No se pudo guardar', true))
     .finally(() => { btn.disabled = false; });
 });
+
+function subirFoto(id, file){
+  const fd = new FormData();
+  fd.append('foto', file);
+  return fetch(`${BASE}/${id}/foto`, { method:'POST', headers: cab(), body: fd })
+    .then(r => { if (!r.ok) throw new Error(); return r.json(); })
+    .then(d => d.producto);
+}
+
+function aplicarProducto(pid, prod){
+  const nuevo = { sel:false, ...prod };
+  const i = P.findIndex(x => x.id === (editId ?? pid));
+  if (i >= 0) P[i] = nuevo; else P.push(nuevo);
+}
 
 /* ==========================================================
    Categorías

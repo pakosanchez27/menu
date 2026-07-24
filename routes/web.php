@@ -17,6 +17,7 @@ Route::middleware('auth')->prefix('panel')->name('panel.')->group(function () {
     Route::get('/', [PanelController::class, 'index'])->name('inicio');
 
     Route::post('productos', [ProductoController::class, 'store'])->name('productos.store');
+    Route::post('productos/{producto}/foto', [ProductoController::class, 'foto'])->name('productos.foto');
     Route::get('productos/{producto}/edicion', [ProductoController::class, 'edicion'])->name('productos.edicion');
     Route::put('productos/{producto}', [ProductoController::class, 'update'])->name('productos.update');
     Route::patch('productos/{producto}/disponibilidad', [ProductoController::class, 'disponibilidad'])

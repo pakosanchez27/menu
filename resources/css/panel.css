@@ -121,6 +121,8 @@ tbody tr.agotado .miniF{filter:grayscale(1);opacity:.6}
 .miniF{width:42px;height:42px;border-radius:8px;flex:none;position:relative;overflow:hidden}
 .miniF svg{position:absolute;top:50%;left:50%;width:20px;height:20px;
   transform:translate(-50%,-50%) rotate(-18deg);color:rgba(59,36,22,.2)}
+.miniF img{width:100%;height:100%;object-fit:cover}
+.suelta img{max-height:120px;border-radius:8px;margin:0 auto 8px;display:block}
 .p-nom{font-weight:500;line-height:1.25}
 .p-sub{font-size:11.5px;color:var(--tenue);margin-top:2px;
   max-width:270px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

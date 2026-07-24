@@ -8,6 +8,7 @@ use App\Models\Producto;
 use App\Models\User;
 use App\Models\Variante;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Tests\TestCase;
 
 class PanelTest extends TestCase
@@ -195,5 +196,60 @@ class PanelTest extends TestCase
             ])
             ->assertStatus(422)
             ->assertJsonValidationErrors('variantes');
+    }
+
+    public function test_subir_foto_genera_webp_y_miniatura(): void
+    {
+        $user = User::factory()->create();
+        $prod = $this->productoDePrueba();
+        $archivo = UploadedFile::fake()->image('cafe.jpg', 1200, 900);
+
+        $this->actingAs($user)
+            ->post("/panel/productos/{$prod->id}/foto", ['foto' => $archivo], ['Accept' => 'application/json'])
+            ->assertOk()
+            ->assertJson(['ok' => true]);
+
+        $prod->refresh();
+        $this->assertStringEndsWith('.webp', (string) $prod->foto);
+        $this->assertStringEndsWith('.webp', (string) $prod->foto_thumb);
+        $this->assertFileExists(public_path($prod->foto));
+        $this->assertFileExists(public_path($prod->foto_thumb));
+
+        // limpieza de los archivos generados por la prueba
+        @unlink(public_path($prod->foto));
+        @unlink(public_path($prod->foto_thumb));
+    }
+
+    public function test_borrar_producto_elimina_sus_archivos(): void
+    {
+        $user = User::factory()->create();
+        $prod = $this->productoDePrueba();
+        $archivo = UploadedFile::fake()->image('x.png', 400, 400);
+
+        $this->actingAs($user)
+            ->post("/panel/productos/{$prod->id}/foto", ['foto' => $archivo], ['Accept' => 'application/json']);
+        $prod->refresh();
+        $foto = public_path($prod->foto);
+        $thumb = public_path($prod->foto_thumb);
+        $this->assertFileExists($foto);
+
+        $this->actingAs($user)
+            ->delete("/panel/productos/{$prod->id}", [], ['Accept' => 'application/json'])
+            ->assertOk();
+
+        $this->assertFileDoesNotExist($foto);
+        $this->assertFileDoesNotExist($thumb);
+    }
+
+    public function test_subir_foto_rechaza_archivo_no_imagen(): void
+    {
+        $user = User::factory()->create();
+        $prod = $this->productoDePrueba();
+        $archivo = UploadedFile::fake()->create('doc.pdf', 200, 'application/pdf');
+
+        $this->actingAs($user)
+            ->post("/panel/productos/{$prod->id}/foto", ['foto' => $archivo], ['Accept' => 'application/json'])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('foto');
     }
 }
