@@ -3,10 +3,33 @@
 namespace App\Http\Controllers;
 
 use App\Models\Ajuste;
+use App\Services\ProcesadorImagen;
 use Illuminate\Http\Request;
 
 class AjusteController extends Controller
 {
+    /**
+     * Sube y procesa el logotipo del negocio (WebP). Reemplaza el anterior.
+     */
+    public function logo(Request $request, ProcesadorImagen $procesador)
+    {
+        $request->validate([
+            'logo' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:8192'],
+        ]);
+
+        $anterior = Ajuste::where('clave', 'logo')->value('valor');
+        $procesador->borrar($anterior);
+
+        $ruta = $procesador->guardarLogo($request->file('logo'));
+        Ajuste::updateOrCreate(['clave' => 'logo'], ['valor' => $ruta]);
+
+        return response()->json([
+            'ok'      => true,
+            'mensaje' => 'Logo actualizado',
+            'url'     => asset($ruta),
+        ]);
+    }
+
     /**
      * Guarda los datos del negocio (Información). Los ajustes se leen frescos
      * en el menú público, así que los cambios (colores, WhatsApp…) se ven al

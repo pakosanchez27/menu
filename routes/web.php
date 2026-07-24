@@ -7,6 +7,7 @@ use App\Http\Controllers\PanelController;
 use App\Http\Controllers\ProductoController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\PromocionController;
+use App\Http\Controllers\QrController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', [MenuController::class, 'index'])->name('menu');
@@ -41,6 +42,10 @@ Route::middleware('auth')->prefix('panel')->name('panel.')->group(function () {
 
     // Información (ajustes)
     Route::put('ajustes', [AjusteController::class, 'update'])->name('ajustes.update');
+    Route::post('ajustes/logo', [AjusteController::class, 'logo'])->name('ajustes.logo');
+
+    // Código QR del menú (SVG, apunta al dominio raíz)
+    Route::get('qr', QrController::class)->name('qr');
 });
 
 Route::middleware('auth')->group(function () {

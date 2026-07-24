@@ -41,7 +41,13 @@
 <header class="hdr">
   <div class="hdr-in">
     <div class="marca">
-      <div class="sello"><svg><use href="#bean"/></svg></div>
+      <div class="sello">
+        @if (!empty($ajustes['logo']))
+          <img src="{{ asset($ajustes['logo']) }}" alt="{{ $nombre }}" style="width:100%;height:100%;object-fit:cover">
+        @else
+          <svg><use href="#bean"/></svg>
+        @endif
+      </div>
       <div class="marca-txt">
         <b>{{ $nombre }}</b>
         <span>Menú digital</span>

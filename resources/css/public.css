@@ -41,7 +41,7 @@ button{font:inherit;color:inherit;background:none;border:none;cursor:pointer}
 .hdr-in{max-width:var(--max);margin:0 auto;padding:10px 18px;
   display:flex;align-items:center;gap:12px}
 .marca{display:flex;align-items:center;gap:10px;min-width:0}
-.sello{width:38px;height:38px;flex:none;border-radius:50%;
+.sello{width:38px;height:38px;flex:none;border-radius:50%;overflow:hidden;
   border:2px solid var(--naranja);display:grid;place-items:center;background:#fff}
 .sello svg{width:20px;height:20px;color:var(--cafe)}
 .marca-txt{min-width:0}

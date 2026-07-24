@@ -8,6 +8,7 @@ use App\Models\Grupo;
 use App\Models\Promocion;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Tests\TestCase;
 
 class PanelEscrituraTest extends TestCase
@@ -119,5 +120,38 @@ class PanelEscrituraTest extends TestCase
 
         $this->deleteJson("/panel/promociones/{$promo->id}")->assertOk();
         $this->assertDatabaseMissing('promociones', ['id' => $promo->id]);
+    }
+
+    public function test_subir_logo(): void
+    {
+        $this->login();
+        $archivo = UploadedFile::fake()->image('logo.png', 500, 500);
+
+        $this->post('/panel/ajustes/logo', ['logo' => $archivo], ['Accept' => 'application/json'])
+            ->assertOk()
+            ->assertJson(['ok' => true]);
+
+        $ruta = Ajuste::where('clave', 'logo')->value('valor');
+        $this->assertNotNull($ruta);
+        $this->assertStringEndsWith('.webp', $ruta);
+        $this->assertFileExists(public_path($ruta));
+
+        @unlink(public_path($ruta));  // limpieza
+    }
+
+    public function test_qr_genera_svg(): void
+    {
+        $this->login();
+
+        $res = $this->get('/panel/qr')->assertOk();
+        $this->assertStringContainsString('image/svg+xml', $res->headers->get('Content-Type'));
+        $this->assertStringContainsString('<svg', $res->getContent());
+    }
+
+    public function test_login_muestra_el_nombre_del_negocio(): void
+    {
+        Ajuste::create(['clave' => 'nombre', 'valor' => 'Mi Café de Prueba']);
+
+        $this->get('/login')->assertOk()->assertSee('Mi Café de Prueba');
     }
 }

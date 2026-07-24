@@ -197,9 +197,17 @@
         <div class="panel">
           <h2>Identidad visual</h2>
           <div class="campo"><label>Logotipo</label>
-            <div class="suelta"><svg><use href="#i-subir"/></svg>
-              Arrastra el logo aquí o haz clic para elegirlo<br>
-              <small style="font-size:11.5px">PNG con fondo transparente, mínimo 400×400</small></div>
+            <input type="file" id="a-logo-input" accept="image/jpeg,image/png,image/webp" hidden>
+            <div class="suelta" id="a-logo-zona">
+              @if (!empty($ajustes['logo']))
+                <img src="{{ asset($ajustes['logo']) }}" alt="Logo actual" style="max-height:90px;margin:0 auto 8px;display:block">
+                Haz clic para cambiar el logo
+              @else
+                <svg><use href="#i-subir"/></svg>
+                Arrastra el logo aquí o haz clic para elegirlo
+              @endif
+              <br><small style="font-size:11.5px">PNG con fondo transparente, mínimo 400×400</small>
+            </div>
           </div>
           <div class="campo"><label>Colores de la marca</label>
             <div class="colores">
@@ -215,16 +223,16 @@
         <div class="panel">
           <h2>Código QR</h2>
           <div style="display:flex;gap:18px;align-items:center;flex-wrap:wrap">
-            <div style="width:112px;height:112px;border-radius:11px;border:1px solid var(--linea);
-              background:var(--fondo);display:grid;place-items:center;color:var(--tenue);
-              font-size:11px;text-align:center;line-height:1.5;flex:none">
-              Vista previa<br>del QR
+            <div style="width:132px;height:132px;border-radius:11px;border:1px solid var(--linea);
+              background:#fff;padding:8px;flex:none">
+              <img src="{{ route('panel.qr') }}" alt="Código QR del menú" style="width:100%;height:100%">
             </div>
             <div style="flex:1;min-width:190px">
               <p style="font-size:13px;line-height:1.7;color:var(--cafe-2)">
                 Imprime este código para las mesas, la barra y el mostrador.
-                Apunta siempre a tu menú, así que no cambia aunque edites productos.</p>
-              <button class="btn btn-1" style="margin-top:12px">Descargar QR en alta resolución</button>
+                Apunta a tu menú (<b>{{ url('/') }}</b>), así que no cambia aunque edites productos.</p>
+              <a class="btn btn-1" style="margin-top:12px" href="{{ route('panel.qr') }}?descargar=1" download>
+                <svg><use href="#i-subir"/></svg> Descargar QR (SVG, alta resolución)</a>
             </div>
           </div>
         </div>

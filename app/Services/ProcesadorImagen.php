@@ -45,6 +45,28 @@ class ProcesadorImagen
     }
 
     /**
+     * Procesa un logo: WebP de 400px de ancho, conservando proporción y
+     * transparencia. Devuelve la ruta relativa a public/.
+     */
+    public function guardarLogo(\Illuminate\Http\UploadedFile $archivo, string $carpeta = 'marca'): string
+    {
+        $manager = new ImageManager(new Driver());
+        $nombre  = 'logo_' . uniqid() . '.webp';
+        $ruta    = public_path("uploads/{$carpeta}");
+
+        if (! is_dir($ruta)) {
+            mkdir($ruta, 0755, true);
+        }
+
+        $manager->read($archivo)
+            ->scaleDown(width: 400)
+            ->toWebp(quality: 90)
+            ->save("{$ruta}/{$nombre}");
+
+        return "uploads/{$carpeta}/{$nombre}";
+    }
+
+    /**
      * Borra archivos por su ruta relativa a public/ (ignora nulos e inexistentes).
      * Evita dejar imágenes huérfanas al reemplazar o eliminar un producto.
      */

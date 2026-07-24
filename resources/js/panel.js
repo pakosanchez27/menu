@@ -666,6 +666,31 @@ function guardarInfo(){
     .finally(() => { if (btn) btn.disabled = false; });
 }
 
+/* Logo del negocio: se sube al instante al elegir/arrastrar */
+(function(){
+  const zona = $('#a-logo-zona'), input = $('#a-logo-input');
+  if (!zona || !input) return;
+  zona.addEventListener('click', () => input.click());
+  input.addEventListener('change', () => { if (input.files[0]) subirLogo(input.files[0]); });
+  zona.addEventListener('dragover', e => e.preventDefault());
+  zona.addEventListener('drop', e => { e.preventDefault(); if (e.dataTransfer.files[0]) subirLogo(e.dataTransfer.files[0]); });
+
+  function subirLogo(file){
+    const fd = new FormData();
+    fd.append('logo', file);
+    avisar('Subiendo logo…');
+    fetch('/panel/ajustes/logo', { method:'POST', headers: cab(), body: fd })
+      .then(r => { if (!r.ok) throw new Error(); return r.json(); })
+      .then(d => {
+        zona.innerHTML = `<img src="${d.url}" alt="Logo" style="max-height:90px;margin:0 auto 8px;display:block">
+          Haz clic para cambiar el logo<br>
+          <small style="font-size:11.5px">PNG con fondo transparente, mínimo 400×400</small>`;
+        avisar(d.mensaje);
+      })
+      .catch(() => avisar('No se pudo subir el logo', true));
+  }
+})();
+
 /* ==========================================================
    Horarios
    ========================================================== */
