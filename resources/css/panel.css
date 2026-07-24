@@ -127,7 +127,8 @@ tbody tr.agotado .miniF{filter:grayscale(1);opacity:.6}
 .precio-cel .par{display:block;font-size:12.5px;color:var(--cafe-2)}
 .precio-cel .par b{font-weight:600;color:var(--cafe)}
 .precio-cel .uni{font-size:15px;font-weight:600}
-.granito{width:15px;height:15px;color:var(--cafe-2)}
+.granito{display:inline-block;width:15px;height:15px;color:var(--cafe-2)}
+.granito svg{width:15px;height:15px}
 .ico-b{padding:7px;border-radius:8px;color:var(--tenue);transition:.14s;min-width:36px;min-height:36px;
   display:inline-grid;place-items:center}
 .ico-b:hover{background:var(--fondo);color:var(--cafe)}
