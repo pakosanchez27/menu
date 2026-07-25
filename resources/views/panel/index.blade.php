@@ -179,8 +179,17 @@
         <div class="panel">
           <h2>Contacto y WhatsApp</h2>
           <div class="campo"><label>WhatsApp de pedidos</label>
-            <input id="a-whatsapp" value="{{ $ajustes['whatsapp'] ?? '55 0000 0000' }}">
-            <p class="ayuda">Este número recibe los pedidos del botón verde.</p></div>
+            <div class="wa-fila">
+              <input id="a-wa_lada" value="{{ $ajustes['wa_lada'] ?? \App\Support\Whatsapp::LADA }}"
+                inputmode="numeric" maxlength="4" aria-label="Lada de país">
+              <input id="a-whatsapp" value="{{ $ajustes['whatsapp'] ?? '' }}"
+                inputmode="tel" placeholder="55 1234 5678" aria-label="Número de WhatsApp">
+            </div>
+            <p class="ayuda">
+              Este número recibe los pedidos del botón verde. Escribe los 10 dígitos sin la
+              lada del país: esa va en el recuadro de la izquierda (52 para México).
+            </p>
+            <p class="wa-previa" id="waPrevia"></p></div>
           <div class="campo"><label>Mensaje pre-llenado</label>
             <textarea id="a-wa_msg">{{ $ajustes['wa_msg'] ?? '¡Hola La tierra del café! Quiero hacer un pedido:' }}</textarea>
             <p class="ayuda">Es lo que aparece escrito cuando el cliente abre WhatsApp.</p></div>
@@ -191,7 +200,42 @@
           <h2>Horarios</h2>
           <div id="horarios"></div>
           <p class="ayuda" style="margin-top:12px">
-            El menú muestra “Abierto ahora” automáticamente según estos horarios.</p>
+            El menú muestra “Abierto ahora” automáticamente según estos horarios.
+            Apaga el interruptor de un día para marcarlo como descanso.
+            Si cierras después de medianoche (por ejemplo 18:00 → 02:00), también lo entiende.</p>
+          <div class="resumen-h" id="resumenH">
+            @foreach ($resumenDias as [$dia, $rango])
+              <div><span>{{ $dia }}</span><b>{{ $rango }}</b></div>
+            @endforeach
+          </div>
+        </div>
+
+        <div class="panel">
+          <h2>Días festivos y horarios especiales</h2>
+          <p class="ayuda" style="margin-bottom:14px">
+            Una fecha concreta manda sobre el horario de la semana: úsalo para festivos,
+            vacaciones, posadas o un día que abras distinto.
+          </p>
+          <div id="especiales"></div>
+
+          <div class="esp-alta">
+            <div class="dos">
+              <div class="campo" style="margin:0"><label>Fecha</label>
+                <input id="esp-fecha" type="date"></div>
+              <div class="campo" style="margin:0"><label>Motivo</label>
+                <input id="esp-motivo" placeholder="Ej. Navidad" maxlength="120"></div>
+            </div>
+            <div class="fila-sw" style="margin-top:10px">
+              <div><b>Cerrado todo el día</b><small>Apágalo si ese día abres con otro horario</small></div>
+              <label class="sw"><input id="esp-cerrado" type="checkbox" checked><span class="pista"></span></label>
+            </div>
+            <div class="dos" id="esp-horas" hidden style="margin-top:10px">
+              <div class="campo" style="margin:0"><label>Abre</label><input id="esp-abre" type="time" value="09:00"></div>
+              <div class="campo" style="margin:0"><label>Cierra</label><input id="esp-cierra" type="time" value="15:00"></div>
+            </div>
+            <button class="btn btn-1" id="esp-add" style="margin-top:12px;width:100%;justify-content:center">
+              <svg><use href="#i-mas"/></svg> Agregar día especial</button>
+          </div>
         </div>
 
         <div class="panel">
@@ -232,7 +276,7 @@
                 Imprime este código para las mesas, la barra y el mostrador.
                 Apunta a tu menú (<b>{{ url('/') }}</b>), así que no cambia aunque edites productos.</p>
               <a class="btn btn-1" style="margin-top:12px" href="{{ route('panel.qr') }}?descargar=1" download>
-                <svg><use href="#i-subir"/></svg> Descargar QR (SVG, alta resolución)</a>
+                <svg><use href="#i-subir"/></svg> Descargar QR</a>
             </div>
           </div>
         </div>
@@ -267,6 +311,8 @@
     P:     @json($productos),
     PROMOS:@json($promos),
     DIAS:  @json($dias),
+    ESPECIALES: @json($especiales),
+    maxSubidaKb: @json($maxSubidaKb),
   };
 </script>
 </body>

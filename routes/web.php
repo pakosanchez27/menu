@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AjusteController;
 use App\Http\Controllers\CategoriaController;
+use App\Http\Controllers\HorarioController;
 use App\Http\Controllers\MenuController;
 use App\Http\Controllers\PanelController;
 use App\Http\Controllers\ProductoController;
@@ -10,7 +11,12 @@ use App\Http\Controllers\PromocionController;
 use App\Http\Controllers\QrController;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/', [MenuController::class, 'index'])->name('menu');
+// El menú cambia poco y se escanea a ráfagas (una mesa entera a la vez), así
+// que un minuto de caché con ETag ahorra render y transferencia sin que el
+// cliente llegue a ver un producto agotado desactualizado.
+Route::get('/', [MenuController::class, 'index'])
+    ->middleware('cache.headers:public;max_age=60;etag')
+    ->name('menu');
 
 // El dashboard de Breeze redirige al panel del negocio.
 Route::get('/dashboard', fn () => redirect()->route('panel.inicio'))
@@ -38,11 +44,20 @@ Route::middleware('auth')->prefix('panel')->name('panel.')->group(function () {
     Route::get('promociones/{promocion}/edicion', [PromocionController::class, 'edicion'])->name('promociones.edicion');
     Route::put('promociones/{promocion}', [PromocionController::class, 'update'])->name('promociones.update');
     Route::patch('promociones/{promocion}/activa', [PromocionController::class, 'activa'])->name('promociones.activa');
+    Route::post('promociones/{promocion}/imagen', [PromocionController::class, 'imagen'])->name('promociones.imagen');
+    Route::delete('promociones/{promocion}/imagen', [PromocionController::class, 'imagenDestroy'])
+        ->name('promociones.imagen.destroy');
     Route::delete('promociones/{promocion}', [PromocionController::class, 'destroy'])->name('promociones.destroy');
 
     // Información (ajustes)
     Route::put('ajustes', [AjusteController::class, 'update'])->name('ajustes.update');
     Route::post('ajustes/logo', [AjusteController::class, 'logo'])->name('ajustes.logo');
+
+    // Horarios de la semana y días especiales (festivos, cierres, horarios distintos)
+    Route::put('horarios', [HorarioController::class, 'update'])->name('horarios.update');
+    Route::post('horarios/especiales', [HorarioController::class, 'especialStore'])->name('horarios.especiales.store');
+    Route::delete('horarios/especiales/{especial}', [HorarioController::class, 'especialDestroy'])
+        ->name('horarios.especiales.destroy');
 
     // Código QR del menú (SVG, apunta al dominio raíz)
     Route::get('qr', QrController::class)->name('qr');

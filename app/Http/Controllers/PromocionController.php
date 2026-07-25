@@ -3,11 +3,50 @@
 namespace App\Http\Controllers;
 
 use App\Models\Promocion;
+use App\Services\ProcesadorImagen;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
 class PromocionController extends Controller
 {
+    /**
+     * Sube y procesa la imagen de una promoción (banner WebP con la misma
+     * proporción con que se ve en el menú). Reemplaza la anterior.
+     */
+    public function imagen(Request $request, Promocion $promocion, ProcesadorImagen $procesador)
+    {
+        $datos = $request->validate([
+            'imagen' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:'.ProcesadorImagen::maximoKb()],
+        ] + ProcesadorImagen::reglasRecorte());
+
+        $procesador->borrar($promocion->imagen);
+
+        $promocion->update([
+            'imagen' => $procesador->guardarPromo($request->file('imagen'), $datos['recorte'] ?? null),
+        ]);
+
+        return response()->json([
+            'ok'        => true,
+            'mensaje'   => "Imagen de {$promocion->titulo} actualizada",
+            'promocion' => $promocion->fresh()->paraPanel(),
+        ]);
+    }
+
+    /**
+     * Quita la imagen de una promoción y vuelve al fondo de color.
+     */
+    public function imagenDestroy(Promocion $promocion, ProcesadorImagen $procesador)
+    {
+        $procesador->borrar($promocion->imagen);
+        $promocion->update(['imagen' => null]);
+
+        return response()->json([
+            'ok'        => true,
+            'mensaje'   => 'Imagen eliminada',
+            'promocion' => $promocion->fresh()->paraPanel(),
+        ]);
+    }
+
     /**
      * Datos de una promoción para el formulario de edición.
      */
@@ -57,8 +96,12 @@ class PromocionController extends Controller
         ]);
     }
 
-    public function destroy(Promocion $promocion)
+    /**
+     * Borra la promoción y su imagen, para no dejar archivos huérfanos.
+     */
+    public function destroy(Promocion $promocion, ProcesadorImagen $procesador)
     {
+        $procesador->borrar($promocion->imagen);
         $promocion->delete();
 
         return response()->json(['ok' => true]);

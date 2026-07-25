@@ -1,2 +1,7 @@
 User-agent: *
-Disallow:
+Allow: /
+Disallow: /panel
+Disallow: /login
+Disallow: /profile
+Disallow: /forgot-password
+Disallow: /reset-password

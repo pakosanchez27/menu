@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Ajuste;
 use App\Models\Grupo;
 use App\Models\Promocion;
+use App\Services\Agenda;
 use Illuminate\Support\Facades\Cache;
 
 class MenuController extends Controller
@@ -12,7 +13,7 @@ class MenuController extends Controller
     /**
      * Menú público (lo que ve el cliente al escanear el QR).
      */
-    public function index()
+    public function index(Agenda $agenda)
     {
         // Estructura pesada del menú: cacheada para siempre, se invalida al
         // guardar cualquier producto/categoría/grupo/opción (ver InvalidaMenu).
@@ -31,32 +32,19 @@ class MenuController extends Controller
         // Ajustes (colores, contacto…) frescos: es una sola consulta ligera.
         $ajustes = Ajuste::pluck('valor', 'clave');
 
+        // Horarios y estado (abierto/cerrado) fuera del caché: dependen de la
+        // hora actual y de los días especiales. Son dos consultas ligeras.
+        $estado = $agenda->estado();
+
         return view('menu', [
-            'grupos'   => $grupos,
-            'promos'   => $promos,
-            'ajustes'  => $ajustes,
-            'abierto'  => $this->estaAbierto(),
-            'horarios' => [
-                ['Lunes a viernes', '8:00 — 22:00'],
-                ['Sábado', '9:00 — 23:00'],
-                ['Domingo', '9:00 — 20:00'],
-            ],
+            'grupos'     => $grupos,
+            'promos'     => $promos,
+            'ajustes'    => $ajustes,
+            'abierto'    => $estado['abierto'],
+            'estado'     => $estado,
+            'horarios'   => $agenda->paraMenu(),
+            'especiales' => $agenda->proximosEspeciales(),
+            'schema'     => $agenda->paraSchema(),
         ]);
-    }
-
-    /**
-     * ¿Está abierto ahora según los horarios? (versión simple).
-     */
-    private function estaAbierto(): bool
-    {
-        $ahora = now();
-        [$ini, $fin] = match (true) {
-            $ahora->isoWeekday() <= 5 => ['08:00', '22:00'],
-            $ahora->isoWeekday() === 6 => ['09:00', '23:00'],
-            default => ['09:00', '20:00'],
-        };
-        $hm = $ahora->format('H:i');
-
-        return $hm >= $ini && $hm <= $fin;
     }
 }

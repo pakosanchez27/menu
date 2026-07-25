@@ -161,6 +161,8 @@ tbody tr.agotado .miniF{filter:grayscale(1);opacity:.6}
 .promo-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(288px,1fr));gap:15px}
 .pcard{background:var(--papel);border:1px solid var(--linea);border-radius:12px;overflow:hidden}
 .pcard .cab{height:104px;position:relative}
+.pcard .cab>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.pcard .cab.con-foto svg{display:none}
 .pcard .cab svg{position:absolute;top:50%;left:50%;width:34px;height:34px;
   transform:translate(-50%,-50%) rotate(-18deg);color:rgba(59,36,22,.18)}
 .est{position:absolute;top:10px;left:10px;font-size:10px;font-weight:600;
@@ -190,9 +192,36 @@ tbody tr.agotado .miniF{filter:grayscale(1);opacity:.6}
 .campo textarea{min-height:78px;resize:vertical;line-height:1.55;font-family:inherit}
 .campo .ayuda{font-size:11.5px;color:var(--tenue);margin-top:4px;line-height:1.5}
 .dos{display:grid;grid-template-columns:1fr 1fr;gap:11px}
-.horario{display:grid;grid-template-columns:1fr auto auto;gap:9px;align-items:center;margin-bottom:9px}
+.horario{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;gap:9px;
+  align-items:center;margin-bottom:9px}
 .horario span{font-size:13px}
-.horario input{width:96px;padding:7px 10px;min-height:38px}
+/* Bastante ancho para que quepa el "p. m." cuando el navegador usa formato de
+   12 horas — recortado, un cierre de 22:00 se leía como si fuera las 10:00. */
+.horario input[type=time]{width:132px;padding:7px 10px;min-height:38px;border-radius:9px;
+  border:1px solid var(--linea);background:var(--fondo);font-size:13.5px}
+.horario.off span{color:var(--tenue)}
+.horario.off input[type=time]{opacity:.42;pointer-events:none}
+
+/* resumen de cómo queda el horario agrupado (lo mismo que ve el cliente) */
+.resumen-h{margin-top:14px;padding-top:13px;border-top:1px dashed var(--linea-2)}
+.resumen-h div{display:flex;justify-content:space-between;gap:12px;font-size:12.5px;
+  padding:3px 0;color:var(--tenue)}
+.resumen-h b{color:var(--cafe-2);font-weight:500}
+
+/* días festivos y horarios especiales */
+.esp-row{display:flex;align-items:center;gap:12px;padding:9px 0;
+  border-bottom:1px solid var(--linea-2)}
+.esp-row b{display:block;font-size:13.5px;font-weight:500}
+.esp-row small{font-size:11.5px;color:var(--tenue)}
+.esp-row.pasado{opacity:.5}
+.esp-row .ico-b{margin-left:auto}
+.esp-alta{margin-top:16px;padding-top:15px;border-top:1px dashed var(--linea-2)}
+/* whatsapp: lada + número, y aviso de si el enlace sirve */
+.wa-fila{display:grid;grid-template-columns:74px 1fr;gap:9px}
+.wa-previa{font-size:11.5px;margin-top:6px;line-height:1.5;word-break:break-all}
+.wa-previa.ok{color:var(--verde)}
+.wa-previa.mal{color:var(--rojo)}
+
 .colores{display:flex;gap:14px;flex-wrap:wrap}
 .color-c{text-align:center}
 .color-c input[type=color]{width:52px;height:52px;border:1px solid var(--linea);
@@ -243,6 +272,35 @@ tbody tr.agotado .miniF{filter:grayscale(1);opacity:.6}
 .aviso.on{opacity:1;transform:translate(-50%,0)}
 .aviso svg{width:16px;height:16px;color:#6FD79E}
 .aviso.err svg{color:#F0A08E}
+
+/* ============ encuadre de imágenes ============ */
+.rec-velo{position:fixed;inset:0;background:rgba(42,25,14,.62);z-index:80;
+  display:grid;place-items:center;padding:18px}
+.rec-caja{background:var(--papel);border-radius:14px;padding:20px;
+  width:min(430px,100%);box-shadow:0 22px 60px rgba(0,0,0,.3)}
+.rec-caja h3{font-size:15px;font-weight:500;margin-bottom:14px}
+.rec-marco{position:relative;overflow:hidden;border-radius:11px;background:#2A190E;
+  cursor:grab;touch-action:none;user-select:none}
+.rec-marco.agarrando{cursor:grabbing}
+.rec-marco img{position:absolute;top:0;left:0;max-width:none;transform-origin:0 0;
+  will-change:transform;pointer-events:none}
+/* rejilla de tercios: ayuda a centrar el producto sin pensarlo */
+.rec-rejilla{position:absolute;inset:0;pointer-events:none;
+  background:
+    linear-gradient(to right,transparent 33.33%,rgba(255,255,255,.28) 33.33%,
+      rgba(255,255,255,.28) calc(33.33% + 1px),transparent calc(33.33% + 1px),
+      transparent 66.66%,rgba(255,255,255,.28) 66.66%,
+      rgba(255,255,255,.28) calc(66.66% + 1px),transparent calc(66.66% + 1px)),
+    linear-gradient(to bottom,transparent 33.33%,rgba(255,255,255,.28) 33.33%,
+      rgba(255,255,255,.28) calc(33.33% + 1px),transparent calc(33.33% + 1px),
+      transparent 66.66%,rgba(255,255,255,.28) 66.66%,
+      rgba(255,255,255,.28) calc(66.66% + 1px),transparent calc(66.66% + 1px))}
+.rec-zoom{display:flex;align-items:center;gap:11px;margin-top:14px}
+.rec-zoom span{font-size:12px;color:var(--tenue);white-space:nowrap}
+.rec-zoom input{flex:1;accent-color:var(--naranja)}
+.rec-ayuda{font-size:11.5px;color:var(--tenue);line-height:1.5;margin-top:9px}
+.rec-pie{display:flex;gap:9px;margin-top:16px}
+.rec-pie .btn{flex:1;justify-content:center}
 
 /* ============ tablet / móvil ============ */
 .hamb{display:none}

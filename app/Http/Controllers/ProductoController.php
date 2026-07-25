@@ -25,14 +25,14 @@ class ProductoController extends Controller
      */
     public function foto(Request $request, Producto $producto, ProcesadorImagen $procesador)
     {
-        $request->validate([
-            'foto' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:8192'],
-        ]);
+        $datos = $request->validate([
+            'foto' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:'.ProcesadorImagen::maximoKb()],
+        ] + ProcesadorImagen::reglasRecorte());
 
         // Borra la foto vieja para no dejar huérfanos en public/uploads.
         $procesador->borrar($producto->foto, $producto->foto_thumb);
 
-        $rutas = $procesador->guardar($request->file('foto'));
+        $rutas = $procesador->guardar($request->file('foto'), 'productos', $datos['recorte'] ?? null);
         $producto->update(['foto' => $rutas['foto'], 'foto_thumb' => $rutas['thumb']]);
         Cache::forget('menu_publico');
 

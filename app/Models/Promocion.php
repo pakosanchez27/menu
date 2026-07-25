@@ -66,6 +66,7 @@ class Promocion extends Model
             'id'      => $this->id,
             't'       => $this->titulo,
             'd'       => $this->descripcion ?? '',
+            'img'     => $this->imagen ? asset($this->imagen) : null,
             'fija'    => (bool) $this->fija,
             'activa'  => (bool) $this->activa,
             'inicia'  => optional($this->inicia)->format('Y-m-d'),

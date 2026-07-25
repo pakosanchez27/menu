@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Ajuste;
 use App\Services\ProcesadorImagen;
+use App\Support\Whatsapp;
 use Illuminate\Http\Request;
 
 class AjusteController extends Controller
@@ -13,14 +14,14 @@ class AjusteController extends Controller
      */
     public function logo(Request $request, ProcesadorImagen $procesador)
     {
-        $request->validate([
-            'logo' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:8192'],
-        ]);
+        $datos = $request->validate([
+            'logo' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:'.ProcesadorImagen::maximoKb()],
+        ] + ProcesadorImagen::reglasRecorte());
 
         $anterior = Ajuste::where('clave', 'logo')->value('valor');
         $procesador->borrar($anterior);
 
-        $ruta = $procesador->guardarLogo($request->file('logo'));
+        $ruta = $procesador->guardarLogo($request->file('logo'), 'marca', $datos['recorte'] ?? null);
         Ajuste::updateOrCreate(['clave' => 'logo'], ['valor' => $ruta]);
 
         return response()->json([
@@ -42,7 +43,8 @@ class AjusteController extends Controller
             'frase'           => ['nullable', 'string', 'max:255'],
             'direccion'       => ['nullable', 'string', 'max:1000'],
             'maps'            => ['nullable', 'string', 'max:500'],
-            'whatsapp'        => ['nullable', 'string', 'max:50'],
+            'whatsapp'        => ['nullable', 'string', 'max:50', 'regex:/^[\d\s()+.-]*$/'],
+            'wa_lada'         => ['nullable', 'string', 'max:4', 'regex:/^\+?\d*$/'],
             'wa_msg'          => ['nullable', 'string', 'max:500'],
             'social'          => ['nullable', 'string', 'max:255'],
             'color_principal' => ['nullable', 'string', 'max:9'],
@@ -55,6 +57,18 @@ class AjusteController extends Controller
             Ajuste::updateOrCreate(['clave' => $clave], ['valor' => $valor]);
         }
 
-        return response()->json(['ok' => true, 'mensaje' => 'Información guardada']);
+        // Se devuelve el enlace ya armado para que el panel avise si el número
+        // no sirve, en vez de que el dueño lo descubra por un cliente perdido.
+        $wa = Whatsapp::numero($datos['whatsapp'] ?? null, $datos['wa_lada'] ?? null);
+
+        return response()->json([
+            'ok'      => true,
+            'mensaje' => 'Información guardada',
+            'wa'      => [
+                'valido' => Whatsapp::valido($datos['whatsapp'] ?? null, $datos['wa_lada'] ?? null),
+                'numero' => $wa,
+                'enlace' => $wa ? 'https://wa.me/'.$wa : null,
+            ],
+        ]);
     }
 }

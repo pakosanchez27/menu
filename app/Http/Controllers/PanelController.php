@@ -6,10 +6,12 @@ use App\Models\Ajuste;
 use App\Models\Categoria;
 use App\Models\Producto;
 use App\Models\Promocion;
+use App\Services\Agenda;
+use App\Services\ProcesadorImagen;
 
 class PanelController extends Controller
 {
-    public function index()
+    public function index(Agenda $agenda)
     {
         // Categorías ordenadas: {id, nombre, visible} para filtro, select y la vista Categorías.
         $categorias = Categoria::orderBy('grupo_id')->orderBy('orden')->get();
@@ -29,11 +31,19 @@ class PanelController extends Controller
 
         $ajustes = Ajuste::pluck('valor', 'clave');
 
-        $dias = [
-            ['Lunes a viernes', '08:00', '22:00'],
-            ['Sábado', '09:00', '23:00'],
-            ['Domingo', '09:00', '20:00'],
-        ];
+        // Horario semanal (7 filas editables) y días especiales.
+        $dias = $agenda->horarios()->map(fn ($h) => [
+            'dia'     => $h->dia,
+            'nombre'  => $h->nombreDia(),
+            'abre'    => $h->abre ?? '09:00',
+            'cierra'  => $h->cierra ?? '18:00',
+            'cerrado' => (bool) $h->cerrado,
+        ])->values();
+
+        $especiales = $agenda->especiales()
+            ->sortBy(fn ($d) => $d->fecha->timestamp)
+            ->map->paraPanel()
+            ->values();
 
         return view('panel.index', [
             'cats'          => $cats,
@@ -41,6 +51,9 @@ class PanelController extends Controller
             'promos'        => $promos,
             'ajustes'       => $ajustes,
             'dias'          => $dias,
+            'especiales'    => $especiales,
+            'resumenDias'   => $agenda->paraMenu(),
+            'maxSubidaKb'   => ProcesadorImagen::maximoKb(),
             'cntCategorias' => $categorias->count(),
             'cntPromos'     => $promos->count(),
         ]);

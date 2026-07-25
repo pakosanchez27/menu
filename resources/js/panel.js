@@ -3,10 +3,13 @@
    Diseño adaptado del mockup. Datos desde MySQL (window.__PANEL)
    y acciones de escritura contra endpoints reales de Laravel.
    ========================================================== */
+import { encuadrar } from './recorte.js';
+
 const D = window.__PANEL;
 const CATS   = D.CATS;        // [{id, nombre}, ...]
 const PROMOS = D.PROMOS;
-const DIAS   = D.DIAS;
+const DIAS   = D.DIAS;         // [{dia, nombre, abre, cierra, cerrado}, ...]
+const ESPECIALES = D.ESPECIALES;
 const CSRF   = D.csrf;
 const BASE   = D.base;        // /panel/productos
 const P = D.P.map(x => ({ sel: false, ...x }));
@@ -31,6 +34,31 @@ function avisar(msg, err=false){
 }
 
 const cab = extra => ({ 'X-CSRF-TOKEN': CSRF, 'Accept': 'application/json', ...extra });
+
+/* Añade el encuadre elegido al FormData. El servidor recorta el archivo
+   original con estas fracciones; si no hay, guarda la imagen completa. */
+function conRecorte(fd, recorte){
+  if (recorte) for (const [k, v] of Object.entries(recorte)) fd.append(`recorte[${k}]`, v);
+  return fd;
+}
+
+/* Lo que de verdad acepta este servidor (php.ini manda sobre la validación). */
+const MAX_SUBIDA = (D.maxSubidaKb || 2048) * 1024;
+
+/* Lee la respuesta de una subida y, si falló, propaga el mensaje del servidor.
+   Tragárselo hacía que un "pesa demasiado" se viera como si no pasara nada. */
+async function respuestaSubida(r){
+  if (r.ok) return r.json();
+
+  let mensaje = 'No se pudo subir la imagen';
+  try {
+    const e = await r.json();
+    mensaje = e.errors ? Object.values(e.errors)[0][0] : (e.message || mensaje);
+  } catch { /* respuesta sin JSON (413 del servidor web, por ejemplo) */
+    if (r.status === 413) mensaje = 'La imagen pesa más de lo que acepta el servidor';
+  }
+  throw new Error(mensaje);
+}
 const catNombre = id => (CATS.find(c => c.id === id) || {}).nombre || '';
 
 /* ==========================================================
@@ -207,6 +235,7 @@ let editId = null;   // null = producto nuevo
 let form = null;     // estado del formulario en edición
 let modo = 'producto';   // 'producto' | 'promo' — qué guarda el botón del cajón
 let editPromoId = null;  // null = promo nueva
+let promoImagen = { file:null, recorte:null, quitar:false };
 
 function estadoDesde(f){
   const variantes = f?.variantes ?? [];
@@ -228,6 +257,7 @@ function estadoDesde(f){
     ing: f?.ingredientes ?? '',
     thumb: f?.thumb ?? null,
     fotoFile: null,
+    recorte: null,
     tipo, precios,
     op: {
       titulo: g?.titulo ?? 'Elige una opción',
@@ -361,6 +391,17 @@ $('#tAcc').addEventListener('click', e => {
 $('#cajonCpo').addEventListener('click', e => {
   // abrir el selector de archivo al hacer clic en la zona de la foto
   if (e.target.closest('#f-suelta')){ $('#f-foto-input').click(); return; }
+  if (e.target.closest('#pf-suelta')){ $('#pf-img-input').click(); return; }
+
+  // quitar la imagen de la promoción (se confirma al guardar)
+  if (e.target.closest('#pf-img-quitar')){
+    promoImagen = { file:null, recorte:null, quitar:true };
+    $('#pf-suelta').innerHTML =
+      '<svg><use href="#i-subir"/></svg>Se quitará al guardar<br>' +
+      '<small style="font-size:11.5px">Haz clic para elegir otra en su lugar</small>';
+    e.target.closest('#pf-img-quitar').remove();
+    return;
+  }
 
   // cambiar tipo de precio (preservando lo capturado)
   const tab = e.target.closest('.tab-p');
@@ -389,19 +430,50 @@ $('#cajonCpo').addEventListener('keydown', e => {
 // seleccionar / arrastrar la foto  ·  mostrar/ocultar fechas de promo fija
 $('#cajonCpo').addEventListener('change', e => {
   if (e.target.id === 'f-foto-input' && e.target.files[0]) fijarFoto(e.target.files[0]);
+  if (e.target.id === 'pf-img-input' && e.target.files[0]) fijarImagenPromo(e.target.files[0]);
   if (e.target.id === 'pf-fija') $('#pf-fechas').hidden = e.target.checked;
 });
-$('#cajonCpo').addEventListener('dragover', e => { if (e.target.closest('#f-suelta')) e.preventDefault(); });
-$('#cajonCpo').addEventListener('drop', e => {
-  if (!e.target.closest('#f-suelta')) return;
-  e.preventDefault();
-  if (e.dataTransfer.files[0]) fijarFoto(e.dataTransfer.files[0]);
+$('#cajonCpo').addEventListener('dragover', e => {
+  if (e.target.closest('#f-suelta') || e.target.closest('#pf-suelta')) e.preventDefault();
 });
-function fijarFoto(file){
-  form.fotoFile = file;
+$('#cajonCpo').addEventListener('drop', e => {
+  const file = e.dataTransfer.files[0];
+  if (!file) return;
+  if (e.target.closest('#f-suelta')){ e.preventDefault(); fijarFoto(file); }
+  if (e.target.closest('#pf-suelta')){ e.preventDefault(); fijarImagenPromo(file); }
+});
+
+async function fijarImagenPromo(file){
+  // Banner: la misma proporción con la que se ve la tarjeta en el menú.
+  const elegido = await encuadrar(file, {
+    aspecto: 1200 / 540,
+    titulo: 'Encuadra la imagen de la promoción',
+    ayuda: 'La tarjeta del menú es apaisada: comprueba que no se corte lo importante.',
+    limiteBytes: MAX_SUBIDA,
+  });
+  if (!elegido) return;
+
+  promoImagen = { file: elegido.archivo, recorte: elegido.recorte, quitar:false };
+  $('#pf-suelta').innerHTML =
+    `<img src="${URL.createObjectURL(elegido.archivo)}" alt="Vista previa">Imagen lista para subir<br>
+     <small style="font-size:11.5px">Se procesa al guardar · encuadre elegido</small>`;
+  const quitar = $('#pf-img-quitar'); if (quitar) quitar.remove();
+}
+async function fijarFoto(file){
+  // Cuadrada: es como se ve en la miniatura de la tabla y en la tarjeta del menú.
+  const elegido = await encuadrar(file, {
+    aspecto: 1,
+    titulo: 'Encuadra la foto del producto',
+    ayuda: 'Arrastra para mover y usa la barra para acercar. Lo que quede dentro del marco es lo que verá el cliente.',
+    limiteBytes: MAX_SUBIDA,
+  });
+  if (!elegido) return;   // canceló
+
+  form.fotoFile = elegido.archivo;
+  form.recorte = elegido.recorte;
   $('#f-suelta').innerHTML =
-    `<img src="${URL.createObjectURL(file)}" alt="Vista previa">Foto lista para subir<br>
-     <small style="font-size:11.5px">Se procesa al guardar</small>`;
+    `<img src="${URL.createObjectURL(elegido.archivo)}" alt="Vista previa">Foto lista para subir<br>
+     <small style="font-size:11.5px">Se procesa al guardar · encuadre elegido</small>`;
 }
 
 function recolectar(){
@@ -443,7 +515,7 @@ $('#guardar').addEventListener('click', () => {
   const btn = $('#guardar'); btn.disabled = true;
   const url = editId ? `${BASE}/${editId}` : BASE;
   const method = editId ? 'PUT' : 'POST';
-  const fotoFile = form.fotoFile;
+  const fotoFile = form.fotoFile, fotoRecorte = form.recorte;
 
   fetch(url, { method, headers: cab({ 'Content-Type':'application/json' }), body: JSON.stringify(payload) })
     .then(async r => {
@@ -455,13 +527,14 @@ $('#guardar').addEventListener('click', () => {
       const pid = d.producto.id;
       let prod = d.producto;
       let aviso = d.mensaje;
+      let error = false;
       // Si se eligió foto, se sube ahora que el producto ya existe.
       if (fotoFile){
-        try { prod = await subirFoto(pid, fotoFile); }
-        catch { aviso = 'Producto guardado, pero la foto falló'; }
+        try { prod = await subirFoto(pid, fotoFile, fotoRecorte); }
+        catch (e) { aviso = `Producto guardado, pero la foto no: ${e.message}`; error = true; }
       }
       aplicarProducto(pid, prod);
-      avisar(aviso);
+      avisar(aviso, error);
       cerrarCajon();
       pintarTabla();
     })
@@ -469,11 +542,11 @@ $('#guardar').addEventListener('click', () => {
     .finally(() => { btn.disabled = false; });
 });
 
-function subirFoto(id, file){
+function subirFoto(id, file, recorte){
   const fd = new FormData();
   fd.append('foto', file);
-  return fetch(`${BASE}/${id}/foto`, { method:'POST', headers: cab(), body: fd })
-    .then(r => { if (!r.ok) throw new Error(); return r.json(); })
+  return fetch(`${BASE}/${id}/foto`, { method:'POST', headers: cab(), body: conRecorte(fd, recorte) })
+    .then(respuestaSubida)
     .then(d => d.producto);
 }
 
@@ -543,8 +616,9 @@ const ETQ = {act:['est-act','Activa'], prog:['est-prog','Programada'], ven:['est
 function pintarPromos(){
   $('#promoGrid').innerHTML = PROMOS.map(p => `
     <article class="pcard" data-id="${p.id}">
-      <div class="cab" style="background:${tinte(p.t)}">
-        <span class="est ${ETQ[p.est][0]}">${ETQ[p.est][1]}</span>${bean}
+      <div class="cab ${p.img?'con-foto':''}" style="background:${tinte(p.t)}">
+        ${p.img ? `<img src="${esc(p.img)}" alt="">` : bean}
+        <span class="est ${ETQ[p.est][0]}">${ETQ[p.est][1]}</span>
       </div>
       <div class="cpo">
         <h3>${esc(p.t)}</h3>
@@ -590,9 +664,21 @@ $('#promoGrid').addEventListener('click', e => {
 function abrirPromo(p){
   modo = 'promo';
   editPromoId = p ? p.id : null;
+  promoImagen = { file:null, recorte:null, quitar:false };
   $('#cjTit').textContent = editPromoId ? 'Editar promoción' : 'Nueva promoción';
-  const d = p || { t:'', d:'', fija:false, activa:true, inicia:'', termina:'' };
+  const d = p || { t:'', d:'', fija:false, activa:true, inicia:'', termina:'', img:null };
   $('#cajonCpo').innerHTML = `
+    <div class="campo">
+      <label>Imagen de la promoción</label>
+      <input type="file" id="pf-img-input" accept="image/jpeg,image/png,image/webp" hidden>
+      <div class="suelta" id="pf-suelta">
+        ${d.img ? `<img src="${esc(d.img)}" alt="Imagen actual">Haz clic para cambiarla`
+                : '<svg><use href="#i-subir"/></svg>Arrastra la imagen o haz clic para elegirla'}
+        <br><small style="font-size:11.5px">Se recorta a banner · WebP</small>
+      </div>
+      ${d.img ? '<button type="button" class="btn btn-x" id="pf-img-quitar" style="margin-top:8px">Quitar imagen</button>' : ''}
+      <p class="ayuda">Sin imagen, la tarjeta usa un fondo de color con el granito.</p>
+    </div>
     <div class="campo"><label>Título</label>
       <input id="pf-titulo" value="${esc(d.t)}" placeholder="Ej. Martes de bisquet"></div>
     <div class="campo"><label>Descripción</label>
@@ -631,19 +717,49 @@ function guardarPromo(){
   const btn = $('#guardar'); btn.disabled = true;
   const url = editPromoId ? `/panel/promociones/${editPromoId}` : '/panel/promociones';
   const method = editPromoId ? 'PUT' : 'POST';
+  const imagen = promoImagen;
+
   fetch(url, { method, headers: cab({ 'Content-Type':'application/json' }), body: JSON.stringify(payload) })
     .then(async r => {
       if (r.status === 422){ const e = await r.json(); throw new Error(Object.values(e.errors)[0][0]); }
       if (!r.ok) throw new Error('No se pudo guardar');
       return r.json();
     })
-    .then(d => {
-      if (editPromoId){ const i = PROMOS.findIndex(x => x.id === editPromoId); if (i >= 0) PROMOS[i] = d.promocion; }
-      else PROMOS.push(d.promocion);
-      avisar(d.mensaje); cerrarCajon(); pintarPromos(); $('#cntPromo').textContent = PROMOS.length;
+    .then(async d => {
+      let promo = d.promocion;
+      let aviso = d.mensaje;
+      let error = false;
+
+      // La imagen se sube cuando la promoción ya tiene id (igual que la foto
+      // de un producto). Si falla, la promoción ya quedó guardada.
+      if (imagen.file){
+        try { promo = await subirImagenPromo(promo.id, imagen.file, imagen.recorte); }
+        catch (e) { aviso = `Promoción guardada, pero la imagen no: ${e.message}`; error = true; }
+      } else if (imagen.quitar){
+        try { promo = await quitarImagenPromo(promo.id); }
+        catch (e) { aviso = `Promoción guardada, pero la imagen sigue ahí: ${e.message}`; error = true; }
+      }
+
+      const i = PROMOS.findIndex(x => x.id === promo.id);
+      if (i >= 0) PROMOS[i] = promo; else PROMOS.push(promo);
+      avisar(aviso, error); cerrarCajon(); pintarPromos(); $('#cntPromo').textContent = PROMOS.length;
     })
     .catch(err => avisar(err.message || 'No se pudo guardar', true))
     .finally(() => { btn.disabled = false; });
+}
+
+function subirImagenPromo(id, file, recorte){
+  const fd = new FormData();
+  fd.append('imagen', file);
+  return fetch(`/panel/promociones/${id}/imagen`, { method:'POST', headers: cab(), body: conRecorte(fd, recorte) })
+    .then(respuestaSubida)
+    .then(d => d.promocion);
+}
+
+function quitarImagenPromo(id){
+  return fetch(`/panel/promociones/${id}/imagen`, { method:'DELETE', headers: cab() })
+    .then(respuestaSubida)
+    .then(d => d.promocion);
 }
 
 /* ==========================================================
@@ -653,18 +769,62 @@ function guardarInfo(){
   const val = id => { const el = $(id); return el ? el.value.trim() : null; };
   const payload = {
     nombre: val('#a-nombre'), frase: val('#a-frase'), direccion: val('#a-direccion'),
-    maps: val('#a-maps'), whatsapp: val('#a-whatsapp'), wa_msg: val('#a-wa_msg'),
-    social: val('#a-social'),
+    maps: val('#a-maps'), whatsapp: val('#a-whatsapp'), wa_lada: val('#a-wa_lada'),
+    wa_msg: val('#a-wa_msg'), social: val('#a-social'),
     color_principal: $('#a-color_principal').value, color_acento: $('#a-color_acento').value,
     color_ingr: $('#a-color_ingr').value, color_fondo: $('#a-color_fondo').value,
   };
   const btn = $('#guardarInfo'); if (btn) btn.disabled = true;
-  fetch('/panel/ajustes', { method:'PUT', headers: cab({ 'Content-Type':'application/json' }), body: JSON.stringify(payload) })
-    .then(r => { if (!r.ok) throw new Error(); return r.json(); })
-    .then(d => avisar(d.mensaje))
-    .catch(() => avisar('No se pudo guardar', true))
+
+  const json = cuerpo => ({ headers: cab({ 'Content-Type':'application/json' }), body: JSON.stringify(cuerpo) });
+  const pedir = (url, method, cuerpo) =>
+    fetch(url, { method, ...json(cuerpo) }).then(async r => {
+      if (r.status === 422){ const e = await r.json(); throw new Error(Object.values(e.errors)[0][0]); }
+      if (!r.ok) throw new Error('No se pudo guardar');
+      return r.json();
+    });
+
+  // Un solo botón guarda los datos del negocio y el horario de la semana.
+  Promise.all([
+    pedir('/panel/ajustes', 'PUT', payload),
+    pedir('/panel/horarios', 'PUT', { horarios: leerHorarios() }),
+  ])
+    .then(([, h]) => {
+      $('#resumenH').innerHTML = h.resumen
+        .map(([d, r]) => `<div><span>${esc(d)}</span><b>${esc(r)}</b></div>`).join('');
+      avisar('Información y horarios guardados');
+    })
+    .catch(err => avisar(err.message || 'No se pudo guardar', true))
     .finally(() => { if (btn) btn.disabled = false; });
 }
+
+/* Vista previa del WhatsApp: el dueño ve el enlace exacto que abrirá el
+   cliente, en vez de enterarse de que no funciona cuando ya está impreso el QR.
+   Réplica de App\Support\Whatsapp::numero(). */
+(function(){
+  const numero = $('#a-whatsapp'), lada = $('#a-wa_lada'), previa = $('#waPrevia');
+  if (!numero || !lada || !previa) return;
+
+  function normalizar(){
+    const l = (lada.value.replace(/\D/g,'') || '52');
+    const n = numero.value.replace(/\D/g,'');
+    if (!n) return '';
+    return (n.startsWith(l) && n.length > 10) ? n : l + n.replace(/^0+/, '');
+  }
+
+  function pintar(){
+    const wa = normalizar();
+    const ok = wa.length >= 11 && wa.length <= 15;
+    previa.className = 'wa-previa ' + (wa ? (ok ? 'ok' : 'mal') : '');
+    previa.textContent = !wa ? 'Sin número, el botón de pedidos no aparece en el menú.'
+      : ok ? `El botón abrirá: wa.me/${wa}`
+           : `Faltan dígitos: wa.me/${wa} no va a abrir. Son 10 dígitos más la lada.`;
+  }
+
+  numero.addEventListener('input', pintar);
+  lada.addEventListener('input', pintar);
+  pintar();
+})();
 
 /* Logo del negocio: se sube al instante al elegir/arrastrar */
 (function(){
@@ -675,12 +835,21 @@ function guardarInfo(){
   zona.addEventListener('dragover', e => e.preventDefault());
   zona.addEventListener('drop', e => { e.preventDefault(); if (e.dataTransfer.files[0]) subirLogo(e.dataTransfer.files[0]); });
 
-  function subirLogo(file){
+  async function subirLogo(file){
+    // El sello del menú es un círculo, así que el encuadre es cuadrado.
+    const elegido = await encuadrar(file, {
+      aspecto: 1,
+      titulo: 'Encuadra el logotipo',
+      ayuda: 'En el menú se muestra dentro de un círculo: deja el centro despejado.',
+      limiteBytes: MAX_SUBIDA,
+    });
+    if (!elegido) return;
+
     const fd = new FormData();
-    fd.append('logo', file);
+    fd.append('logo', elegido.archivo);
     avisar('Subiendo logo…');
-    fetch('/panel/ajustes/logo', { method:'POST', headers: cab(), body: fd })
-      .then(r => { if (!r.ok) throw new Error(); return r.json(); })
+    fetch('/panel/ajustes/logo', { method:'POST', headers: cab(), body: conRecorte(fd, elegido.recorte) })
+      .then(respuestaSubida)
       .then(d => {
         zona.innerHTML = `<img src="${d.url}" alt="Logo" style="max-height:90px;margin:0 auto 8px;display:block">
           Haz clic para cambiar el logo<br>
@@ -692,14 +861,109 @@ function guardarInfo(){
 })();
 
 /* ==========================================================
-   Horarios
+   Horarios de la semana
+   Se guardan con el botón “Guardar información”, junto al resto
+   de los datos del negocio.
    ========================================================== */
-$('#horarios').innerHTML = DIAS.map(([d,a,b]) => `
-  <div class="horario">
-    <span>${esc(d)}</span>
-    <input type="time" value="${a}" aria-label="Apertura ${esc(d)}">
-    <input type="time" value="${b}" aria-label="Cierre ${esc(d)}">
-  </div>`).join('');
+function pintarHorarios(){
+  $('#horarios').innerHTML = DIAS.map(d => `
+    <div class="horario ${d.cerrado?'off':''}" data-dia="${d.dia}">
+      <span>${esc(d.nombre)}</span>
+      <input type="time" class="h-abre" value="${d.abre}" aria-label="Apertura ${esc(d.nombre)}" ${d.cerrado?'disabled':''}>
+      <input type="time" class="h-cierra" value="${d.cierra}" aria-label="Cierre ${esc(d.nombre)}" ${d.cerrado?'disabled':''}>
+      <label class="sw" title="${d.cerrado?'Día de descanso':'Abierto'}">
+        <input type="checkbox" class="h-abierto" ${d.cerrado?'':'checked'}
+          aria-label="¿Abre el ${esc(d.nombre)}?"><span class="pista"></span>
+      </label>
+    </div>`).join('');
+}
+pintarHorarios();
+
+// Apagar un día lo marca como descanso y bloquea sus horas.
+$('#horarios').addEventListener('change', e => {
+  if (!e.target.classList.contains('h-abierto')) return;
+  const fila = e.target.closest('.horario');
+  const d = DIAS.find(x => x.dia == fila.dataset.dia);
+  d.cerrado = !e.target.checked;
+  pintarHorarios();
+});
+
+function leerHorarios(){
+  return $$('#horarios .horario').map(fila => {
+    const cerrado = !fila.querySelector('.h-abierto').checked;
+    return {
+      dia: +fila.dataset.dia,
+      cerrado,
+      abre:   cerrado ? null : fila.querySelector('.h-abre').value,
+      cierra: cerrado ? null : fila.querySelector('.h-cierra').value,
+    };
+  });
+}
+
+/* ---------- Días festivos y horarios especiales ---------- */
+function pintarEspeciales(){
+  const caja = $('#especiales');
+  if (!ESPECIALES.length){
+    caja.innerHTML = `<p class="ayuda" style="margin-bottom:14px">
+      Todavía no hay ninguna fecha especial.</p>`;
+    return;
+  }
+  caja.innerHTML = ESPECIALES.map(d => `
+    <div class="esp-row ${d.pasado?'pasado':''}" data-id="${d.id}">
+      <div>
+        <b>${esc(d.motivo)}</b>
+        <small>${esc(d.larga)} · ${esc(d.rango)}</small>
+      </div>
+      <button class="ico-b b-del-esp" aria-label="Quitar ${esc(d.motivo)}"><svg><use href="#i-bote"/></svg></button>
+    </div>`).join('');
+}
+pintarEspeciales();
+
+$('#esp-cerrado').addEventListener('change', e => { $('#esp-horas').hidden = e.target.checked; });
+
+$('#esp-add').addEventListener('click', () => {
+  const cerrado = $('#esp-cerrado').checked;
+  const payload = {
+    fecha:   $('#esp-fecha').value,
+    motivo:  $('#esp-motivo').value.trim(),
+    cerrado,
+    abre:    cerrado ? null : $('#esp-abre').value,
+    cierra:  cerrado ? null : $('#esp-cierra').value,
+  };
+  if (!payload.fecha){ avisar('Elige la fecha', true); return; }
+  if (!payload.motivo){ avisar('Escribe el motivo (ej. Navidad)', true); return; }
+
+  const btn = $('#esp-add'); btn.disabled = true;
+  fetch('/panel/horarios/especiales', {
+    method:'POST', headers: cab({ 'Content-Type':'application/json' }), body: JSON.stringify(payload),
+  })
+    .then(async r => {
+      if (r.status === 422){ const e = await r.json(); throw new Error(Object.values(e.errors)[0][0]); }
+      if (!r.ok) throw new Error('No se pudo guardar');
+      return r.json();
+    })
+    .then(d => {
+      // La fecha es única: si ya existía, se reemplaza en vez de duplicarse.
+      const i = ESPECIALES.findIndex(x => x.fecha === d.dia.fecha);
+      if (i >= 0) ESPECIALES[i] = d.dia; else ESPECIALES.push(d.dia);
+      ESPECIALES.sort((a,b) => a.fecha < b.fecha ? -1 : 1);
+      pintarEspeciales();
+      $('#esp-motivo').value = '';
+      avisar(d.mensaje);
+    })
+    .catch(err => avisar(err.message || 'No se pudo guardar', true))
+    .finally(() => { btn.disabled = false; });
+});
+
+$('#especiales').addEventListener('click', e => {
+  const fila = e.target.closest('.esp-row'); if (!fila || !e.target.closest('.b-del-esp')) return;
+  const d = ESPECIALES.find(x => x.id == fila.dataset.id);
+  if (!confirm(`¿Quitar “${d.motivo}” del calendario?`)) return;
+  fetch(`/panel/horarios/especiales/${d.id}`, { method:'DELETE', headers: cab() })
+    .then(r => { if (!r.ok) throw new Error(); return r.json(); })
+    .then(() => { ESPECIALES.splice(ESPECIALES.indexOf(d),1); pintarEspeciales(); avisar('Día especial eliminado'); })
+    .catch(() => avisar('No se pudo eliminar', true));
+});
 
 /* arranque */
 $('#tAcc').innerHTML = ACCIONES.prod;
