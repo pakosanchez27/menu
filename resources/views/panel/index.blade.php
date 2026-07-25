@@ -147,11 +147,13 @@
 
     <!-- ============ CATEGORÍAS ============ -->
     <section class="vista" id="v-cat">
-      <div class="panel" style="max-width:720px">
-        <h2>Orden de las categorías</h2>
-        <p style="font-size:13px;color:var(--tenue);line-height:1.7;margin-bottom:16px">
-          Arrastra para cambiar el orden en que aparecen en el menú. Las categorías ocultas
-          no se muestran al cliente pero conservan sus productos.
+      <div class="panel" style="max-width:760px">
+        <h2>Grupos y secciones del menú</h2>
+        <p style="font-size:13px;color:var(--tenue);line-height:1.7;margin-bottom:18px">
+          Los <b>grupos</b> son los filtros grandes del menú (Café, Fríos, Salados…) y dentro
+          de cada uno van las <b>secciones</b>. Haz clic en cualquier nombre para cambiarlo,
+          arrastra una sección para moverla de lugar o de grupo, y usa los interruptores para
+          ocultar del menú lo que no quieras mostrar hoy (los productos se conservan).
         </p>
         <div id="listaCat"></div>
       </div>
@@ -307,6 +309,7 @@
   window.__PANEL = {
     csrf:  @json(csrf_token()),
     base:  @json(url('/panel/productos')),
+    GRUPOS: @json($grupos),
     CATS:  @json($cats),
     P:     @json($productos),
     PROMOS:@json($promos),

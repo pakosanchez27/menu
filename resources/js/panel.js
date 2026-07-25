@@ -6,13 +6,16 @@
 import { encuadrar } from './recorte.js';
 
 const D = window.__PANEL;
-const CATS   = D.CATS;        // [{id, nombre}, ...]
-const PROMOS = D.PROMOS;
-const DIAS   = D.DIAS;         // [{dia, nombre, abre, cierra, cerrado}, ...]
-const ESPECIALES = D.ESPECIALES;
+// Valores por defecto para que un despliegue a medias (JS nuevo con plantilla
+// vieja, o al revés) no tumbe el panel entero por una lista que no llegó.
+const GRUPOS = D.GRUPOS ?? [];   // [{id, nombre, subtitulo, visible}, ...]
+const CATS   = D.CATS ?? [];     // [{id, nombre, grupo_id, visible}, ...]
+const PROMOS = D.PROMOS ?? [];
+const DIAS   = D.DIAS ?? [];   // [{dia, nombre, abre, cierra, cerrado}, ...]
+const ESPECIALES = D.ESPECIALES ?? [];
 const CSRF   = D.csrf;
 const BASE   = D.base;        // /panel/productos
-const P = D.P.map(x => ({ sel: false, ...x }));
+const P = (D.P ?? []).map(x => ({ sel: false, ...x }));
 
 /* ---------- utilidades ---------- */
 const $ = s => document.querySelector(s);
@@ -66,7 +69,7 @@ const catNombre = id => (CATS.find(c => c.id === id) || {}).nombre || '';
    ========================================================== */
 const TITULOS = {
   prod:['Productos','Administra tu catálogo completo'],
-  cat:['Categorías','Ordena y oculta secciones del menú'],
+  cat:['Categorías','Crea, ordena y oculta las secciones del menú'],
   promo:['Promociones','Temporada y promociones fijas'],
   info:['Información','Datos, horarios e identidad de la cafetería'],
 };
@@ -93,13 +96,13 @@ $('#hamb').addEventListener('click', () => $('#sb').classList.toggle('abierta'))
    Tabla de productos
    ========================================================== */
 $('#fCat').innerHTML = '<option value="todo">Todas las categorías</option>' +
-  CATS.map(c => `<option>${esc(c.nombre)}</option>`).join('');
+  CATS.map(c => `<option value="${c.id}">${esc(c.nombre)}</option>`).join('');
 
 function filtrados(){
   const q = $('#q').value.trim().toLowerCase();
   const cat = $('#fCat').value, est = $('#fEst').value;
   return P.filter(it => {
-    if (cat !== 'todo' && it.s !== cat) return false;
+    if (cat !== 'todo' && it.cat != cat) return false;
     if (est === 'disp' && it.out) return false;
     if (est === 'out' && !it.out) return false;
     if (q && !(it.n + ' ' + (it.ing||'') + ' ' + (it.op||[]).join(' ')).toLowerCase().includes(q)) return false;
@@ -237,20 +240,21 @@ let modo = 'producto';   // 'producto' | 'promo' — qué guarda el botón del c
 let editPromoId = null;  // null = promo nueva
 let promoImagen = { file:null, recorte:null, quitar:false };
 
+/* Atajos para no teclear las presentaciones más comunes. Son solo eso:
+   se pueden editar y borrar como cualquier otra fila. */
+const PLANTILLAS = {
+  uni:     { etiqueta: 'Precio único', filas: [''] },
+  temp:    { etiqueta: 'Caliente / Frío', filas: ['Caliente', 'Frío'] },
+  formato: { etiqueta: 'Crepa / Waffle', filas: ['Crepa', 'Waffle'] },
+  tamano:  { etiqueta: 'Chico / Mediano / Grande', filas: ['Chico', 'Mediano', 'Grande'] },
+};
+
 function estadoDesde(f){
-  const variantes = f?.variantes ?? [];
-  let tipo = 'uni';
-  const precios = { uni:'', Caliente:'', 'Frío':'', Crepa:'', Waffle:'' };
+  // Una variante sin etiqueta = precio único. Cualquier otra etiqueta vale.
+  const variantes = (f?.variantes ?? []).map(v => ({
+    etiqueta: v.etiqueta ?? '', precio: v.precio ?? '',
+  }));
 
-  if (variantes.length === 1 && variantes[0].etiqueta === '') {
-    tipo = 'uni'; precios.uni = variantes[0].precio;
-  } else if (variantes.some(v => v.etiqueta === 'Crepa' || v.etiqueta === 'Waffle')) {
-    tipo = 'formato'; variantes.forEach(v => precios[v.etiqueta] = v.precio);
-  } else if (variantes.length) {
-    tipo = 'temp'; variantes.forEach(v => precios[v.etiqueta] = v.precio);
-  }
-
-  const g = f?.grupo_opcion;
   return {
     nombre: f?.nombre ?? '',
     categoria_id: f?.categoria_id ?? (CATS[0] && CATS[0].id),
@@ -258,13 +262,15 @@ function estadoDesde(f){
     thumb: f?.thumb ?? null,
     fotoFile: null,
     recorte: null,
-    tipo, precios,
-    op: {
-      titulo: g?.titulo ?? 'Elige una opción',
-      min: g?.min ?? 1,
-      max: g?.max ?? 1,
-      items: (g?.opciones ?? []).map(o => o.nombre),
-    },
+    variantes: variantes.length ? variantes : [{ etiqueta:'', precio:'' }],
+    grupos: (f?.grupos_opcion ?? []).map(g => ({
+      titulo: g.titulo ?? '',
+      min: g.min ?? 1,
+      max: g.max ?? 1,
+      opciones: (g.opciones ?? []).map(o => ({
+        nombre: o.nombre ?? '', precio_extra: o.precio_extra ?? 0,
+      })),
+    })),
     flags: {
       disp: f ? f.disponible : true,
       cafe: f ? f.contiene_cafe : false,
@@ -273,23 +279,55 @@ function estadoDesde(f){
   };
 }
 
-function htmlPrecios(st){
-  if (st.tipo === 'uni'){
-    return `<input type="number" min="0" step="0.5" class="f-precio" data-et="" value="${esc(st.precios.uni)}" placeholder="0">`;
-  }
-  const par = st.tipo === 'temp' ? ['Caliente','Frío'] : ['Crepa','Waffle'];
-  return `<div class="dos">${par.map(et => `
-    <div><label style="font-size:12px;color:var(--tenue)">${et}</label>
-      <input type="number" min="0" step="0.5" class="f-precio" data-et="${et}" value="${esc(st.precios[et])}" placeholder="0"></div>`).join('')}</div>`;
+function htmlVariantes(st){
+  const filas = st.variantes.map((v, i) => `
+    <div class="var-fila" data-i="${i}">
+      <input class="v-etiqueta" value="${esc(v.etiqueta)}" placeholder="Sin etiqueta = precio único"
+        aria-label="Nombre de la presentación ${i + 1}">
+      <input class="v-precio" type="number" min="0" step="0.5" value="${esc(v.precio)}"
+        placeholder="0" aria-label="Precio de la presentación ${i + 1}">
+      <button type="button" class="ico-b v-quitar" aria-label="Quitar esta presentación"
+        ${st.variantes.length === 1 ? 'disabled' : ''}><svg><use href="#i-bote"/></svg></button>
+    </div>`).join('');
+
+  return `${filas}
+    <button type="button" class="btn mini" id="v-agregar">
+      <svg><use href="#i-mas"/></svg> Agregar presentación</button>`;
 }
 
-function htmlChips(st){
-  return st.op.items.map((o,i) =>
-    `<span class="op-chip">${esc(o)}<button type="button" class="op-quitar" data-i="${i}" aria-label="Quitar ${esc(o)}">×</button></span>`
-  ).join('') +
-  `<span class="op-chip" style="border-style:dashed;padding:0">
-     <input id="f-op-nueva" placeholder="+ opción" style="border:none;background:none;width:96px;min-height:0;padding:5px 10px">
-   </span>`;
+function htmlGrupos(st){
+  if (!st.grupos.length){
+    return `<p class="ayuda" style="margin-bottom:10px">
+      Este producto no lleva opciones. Agrégalas si el cliente debe elegir algo
+      (una esencia, la proteína, el tipo de leche…).</p>`;
+  }
+
+  return st.grupos.map((g, gi) => `
+    <div class="grupo-caja" data-g="${gi}">
+      <div class="grupo-cab">
+        <input class="g-titulo" value="${esc(g.titulo)}" placeholder="Ej. Elige tu esencia"
+          aria-label="Título del grupo de opciones ${gi + 1}">
+        <button type="button" class="ico-b g-quitar" aria-label="Quitar este grupo de opciones">
+          <svg><use href="#i-bote"/></svg></button>
+      </div>
+      <div class="dos" style="margin-bottom:9px">
+        <div><label class="mini-lbl">Mínimo a elegir</label>
+          <input class="g-min" type="number" min="0" max="20" value="${g.min}"></div>
+        <div><label class="mini-lbl">Máximo a elegir</label>
+          <input class="g-max" type="number" min="1" max="20" value="${g.max}"></div>
+      </div>
+      ${g.opciones.map((o, oi) => `
+        <div class="op-fila" data-o="${oi}">
+          <input class="o-nombre" value="${esc(o.nombre)}" placeholder="Ej. Avellana"
+            aria-label="Nombre de la opción ${oi + 1}">
+          <input class="o-extra" type="number" min="0" step="0.5" value="${esc(o.precio_extra)}"
+            placeholder="0" aria-label="Costo extra de la opción ${oi + 1}">
+          <button type="button" class="ico-b o-quitar" aria-label="Quitar esta opción">
+            <svg><use href="#i-x"/></svg></button>
+        </div>`).join('')}
+      <button type="button" class="btn mini o-agregar">
+        <svg><use href="#i-mas"/></svg> Agregar opción</button>
+    </div>`).join('');
 }
 
 function renderCajon(st){
@@ -311,30 +349,28 @@ function renderCajon(st){
       <textarea id="f-ing" placeholder="Se muestra en rojo debajo del nombre">${esc(st.ing)}</textarea></div>
 
     <div class="campo">
-      <label>Tipo de precio</label>
+      <label>Precios y presentaciones</label>
       <div class="tabs-p">
-        <button type="button" class="tab-p ${st.tipo==='uni'?'on':''}" data-tipo="uni">Precio único</button>
-        <button type="button" class="tab-p ${st.tipo==='temp'?'on':''}" data-tipo="temp">Caliente / Frío</button>
-        <button type="button" class="tab-p ${st.tipo==='formato'?'on':''}" data-tipo="formato">Crepa / Waffle</button>
+        ${Object.entries(PLANTILLAS).map(([k, p]) =>
+          `<button type="button" class="tab-p" data-tipo="${k}">${p.etiqueta}</button>`).join('')}
       </div>
-      <div id="f-precios">${htmlPrecios(st)}</div>
-      <p class="ayuda">Deja en blanco una variante si ese formato no aplica.</p>
+      <div id="f-variantes">${htmlVariantes(st)}</div>
+      <p class="ayuda">
+        Una sola fila sin etiqueta = precio único. Si el producto se vende en
+        varias presentaciones, ponle nombre a cada una (Chico, Grande, 16 oz…).
+        Los botones de arriba solo rellenan las filas más comunes.
+      </p>
     </div>
 
     <div class="campo">
-      <label>Grupo de opciones</label>
-      <div class="dos" style="margin-bottom:8px">
-        <div><label style="font-size:12px;color:var(--tenue)">Título</label>
-          <input id="f-op-tit" value="${esc(st.op.titulo)}"></div>
-        <div class="dos">
-          <div><label style="font-size:12px;color:var(--tenue)">Mín</label>
-            <input id="f-op-min" type="number" min="0" max="20" value="${st.op.min}"></div>
-          <div><label style="font-size:12px;color:var(--tenue)">Máx</label>
-            <input id="f-op-max" type="number" min="1" max="20" value="${st.op.max}"></div>
-        </div>
-      </div>
-      <div class="op-chips" id="f-chips">${htmlChips(st)}</div>
-      <p class="ayuda">Escribe una opción y pulsa Enter. Sin opciones, deja la lista vacía.</p>
+      <label>Opciones a elegir</label>
+      <div id="f-grupos">${htmlGrupos(st)}</div>
+      <button type="button" class="btn mini" id="g-agregar">
+        <svg><use href="#i-mas"/></svg> Agregar grupo de opciones</button>
+      <p class="ayuda">
+        Cada grupo es una pregunta al cliente. Puedes tener varios: por ejemplo
+        “Elige tu proteína” y “Elige tu aderezo” en el mismo platillo.
+      </p>
     </div>
 
     <div style="margin-top:20px;padding-top:6px;border-top:1px solid var(--linea-2)">
@@ -403,30 +439,132 @@ $('#cajonCpo').addEventListener('click', e => {
     return;
   }
 
-  // cambiar tipo de precio (preservando lo capturado)
+  /* ---------- presentaciones ---------- */
+
+  // plantilla: rellena las filas más comunes sin perder los precios ya escritos
   const tab = e.target.closest('.tab-p');
   if (tab){
-    $$('#f-precios .f-precio').forEach(inp => form.precios[inp.dataset.et || 'uni'] = inp.value);
-    form.tipo = tab.dataset.tipo;
-    $$('.tab-p').forEach(x => x.classList.toggle('on', x === tab));
-    $('#f-precios').innerHTML = htmlPrecios(form);
+    sincronizarProducto();
+    const previos = form.variantes;
+    form.variantes = PLANTILLAS[tab.dataset.tipo].filas.map((etiqueta, i) => ({
+      etiqueta,
+      precio: previos[i] ? previos[i].precio : '',
+    }));
+    repintarVariantes();
     return;
   }
-  // quitar opción
-  const quitar = e.target.closest('.op-quitar');
-  if (quitar){
-    form.op.items.splice(+quitar.dataset.i, 1);
-    $('#f-chips').innerHTML = htmlChips(form);
+
+  if (e.target.closest('#v-agregar')){
+    sincronizarProducto();
+    form.variantes.push({ etiqueta:'', precio:'' });
+    repintarVariantes();
+    $$('#f-variantes .v-etiqueta').at(-1).focus();
+    return;
+  }
+
+  const quitarVar = e.target.closest('.v-quitar');
+  if (quitarVar){
+    sincronizarProducto();
+    form.variantes.splice(+quitarVar.closest('.var-fila').dataset.i, 1);
+    if (!form.variantes.length) form.variantes.push({ etiqueta:'', precio:'' });
+    repintarVariantes();
+    return;
+  }
+
+  /* ---------- grupos de opciones ---------- */
+
+  if (e.target.closest('#g-agregar')){
+    sincronizarProducto();
+    form.grupos.push({ titulo:'', min:1, max:1, opciones:[{ nombre:'', precio_extra:0 }] });
+    repintarGrupos();
+    $$('#f-grupos .g-titulo').at(-1).focus();
+    return;
+  }
+
+  const quitarGrupo = e.target.closest('.g-quitar');
+  if (quitarGrupo){
+    sincronizarProducto();
+    form.grupos.splice(+quitarGrupo.closest('.grupo-caja').dataset.g, 1);
+    repintarGrupos();
+    return;
+  }
+
+  const agregarOp = e.target.closest('.o-agregar');
+  if (agregarOp){
+    sincronizarProducto();
+    const gi = +agregarOp.closest('.grupo-caja').dataset.g;
+    form.grupos[gi].opciones.push({ nombre:'', precio_extra:0 });
+    repintarGrupos();
+    $$(`#f-grupos .grupo-caja[data-g="${gi}"] .o-nombre`).at(-1).focus();
+    return;
+  }
+
+  const quitarOp = e.target.closest('.o-quitar');
+  if (quitarOp){
+    sincronizarProducto();
+    const gi = +quitarOp.closest('.grupo-caja').dataset.g;
+    const oi = +quitarOp.closest('.op-fila').dataset.o;
+    form.grupos[gi].opciones.splice(oi, 1);
+    // Un grupo sin opciones no tiene sentido: se queda una fila vacía.
+    if (!form.grupos[gi].opciones.length) form.grupos[gi].opciones.push({ nombre:'', precio_extra:0 });
+    repintarGrupos();
   }
 });
-// agregar opción con Enter
+
+// Enter dentro de una fila agrega otra igual, para capturar de corrido.
 $('#cajonCpo').addEventListener('keydown', e => {
-  if (e.target.id === 'f-op-nueva' && e.key === 'Enter'){
+  if (e.key !== 'Enter') return;
+
+  if (e.target.classList.contains('v-etiqueta') || e.target.classList.contains('v-precio')){
     e.preventDefault();
-    const v = e.target.value.trim();
-    if (v){ form.op.items.push(v); $('#f-chips').innerHTML = htmlChips(form); $('#f-op-nueva').focus(); }
+    sincronizarProducto();
+    form.variantes.push({ etiqueta:'', precio:'' });
+    repintarVariantes();
+    $$('#f-variantes .v-etiqueta').at(-1).focus();
+    return;
+  }
+
+  if (e.target.classList.contains('o-nombre') || e.target.classList.contains('o-extra')){
+    e.preventDefault();
+    sincronizarProducto();
+    const gi = +e.target.closest('.grupo-caja').dataset.g;
+    form.grupos[gi].opciones.push({ nombre:'', precio_extra:0 });
+    repintarGrupos();
+    $$(`#f-grupos .grupo-caja[data-g="${gi}"] .o-nombre`).at(-1).focus();
   }
 });
+
+/**
+ * Vuelca lo escrito en pantalla al estado, antes de redibujar cualquier lista.
+ * Sin esto, agregar una fila borraría lo que el dueño acababa de teclear.
+ */
+function sincronizarProducto(){
+  if (!form || modo !== 'producto') return;
+
+  const variantes = $$('#f-variantes .var-fila');
+  if (variantes.length){
+    form.variantes = variantes.map(fila => ({
+      etiqueta: fila.querySelector('.v-etiqueta').value,
+      precio:   fila.querySelector('.v-precio').value,
+    }));
+  }
+
+  const grupos = $$('#f-grupos .grupo-caja');
+  if (grupos.length || !form.grupos.length){
+    form.grupos = grupos.map(caja => ({
+      titulo: caja.querySelector('.g-titulo').value,
+      min:    caja.querySelector('.g-min').value,
+      max:    caja.querySelector('.g-max').value,
+      opciones: [...caja.querySelectorAll('.op-fila')].map(fila => ({
+        nombre:       fila.querySelector('.o-nombre').value,
+        precio_extra: fila.querySelector('.o-extra').value,
+      })),
+    }));
+  }
+}
+
+const repintarVariantes = () => { $('#f-variantes').innerHTML = htmlVariantes(form); };
+const repintarGrupos = () => { $('#f-grupos').innerHTML = htmlGrupos(form); };
 // seleccionar / arrastrar la foto  ·  mostrar/ocultar fechas de promo fija
 $('#cajonCpo').addEventListener('change', e => {
   if (e.target.id === 'f-foto-input' && e.target.files[0]) fijarFoto(e.target.files[0]);
@@ -477,18 +615,27 @@ async function fijarFoto(file){
 }
 
 function recolectar(){
-  const variantes = [];
-  $$('#f-precios .f-precio').forEach(inp => {
-    const val = inp.value.trim();
-    if (val !== '') variantes.push({ etiqueta: inp.dataset.et, precio: parseFloat(val) });
-  });
+  sincronizarProducto();
 
-  const grupos_opcion = form.op.items.length ? [{
-    titulo: ($('#f-op-tit').value.trim() || 'Elige una opción'),
-    min: parseInt($('#f-op-min').value, 10) || 0,
-    max: parseInt($('#f-op-max').value, 10) || 1,
-    opciones: form.op.items.map(n => ({ nombre: n, precio_extra: 0 })),
-  }] : [];
+  // Una fila sin precio se descarta: es una que quedó a medio llenar.
+  const variantes = form.variantes
+    .filter(v => String(v.precio).trim() !== '')
+    .map(v => ({ etiqueta: v.etiqueta.trim(), precio: parseFloat(v.precio) }));
+
+  // Igual con los grupos: sin opciones con nombre, el grupo no se manda.
+  const grupos_opcion = form.grupos
+    .map(g => ({
+      titulo: g.titulo.trim() || 'Elige una opción',
+      min: parseInt(g.min, 10) || 0,
+      max: parseInt(g.max, 10) || 1,
+      opciones: g.opciones
+        .filter(o => o.nombre.trim() !== '')
+        .map(o => ({
+          nombre: o.nombre.trim(),
+          precio_extra: parseFloat(o.precio_extra) || 0,
+        })),
+    }))
+    .filter(g => g.opciones.length);
 
   return {
     nombre: $('#f-nombre').value.trim(),
@@ -508,8 +655,14 @@ $('#guardar').addEventListener('click', () => {
   const payload = recolectar();
   if (!payload.nombre) { avisar('El nombre es obligatorio', true); return; }
   if (!payload.variantes.length) { avisar('Falta al menos un precio', true); return; }
-  if (payload.grupos_opcion.length && payload.grupos_opcion[0].max < payload.grupos_opcion[0].min) {
-    avisar('El máximo de opciones no puede ser menor que el mínimo', true); return;
+
+  // Con varias presentaciones, cada una necesita su nombre para distinguirlas.
+  if (payload.variantes.length > 1 && payload.variantes.some(v => !v.etiqueta)) {
+    avisar('Ponle nombre a cada presentación (Chico, Grande…)', true); return;
+  }
+  const malRango = payload.grupos_opcion.find(g => g.max < g.min);
+  if (malRango) {
+    avisar(`En “${malRango.titulo}” el máximo no puede ser menor que el mínimo`, true); return;
   }
 
   const btn = $('#guardar'); btn.disabled = true;
@@ -557,56 +710,244 @@ function aplicarProducto(pid, prod){
 }
 
 /* ==========================================================
-   Categorías — toggle de visible + reordenar (arrastrando)
+   Grupos y secciones del menú
+   Alta, renombrado, borrado, visibilidad y reordenado.
    ========================================================== */
+
+/** Petición JSON con manejo de errores de validación del servidor. */
+function pedirJson(url, method, cuerpo){
+  const opciones = { method, headers: cab(cuerpo ? { 'Content-Type':'application/json' } : {}) };
+  if (cuerpo) opciones.body = JSON.stringify(cuerpo);
+
+  return fetch(url, opciones).then(async r => {
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.mensaje || (d.errors ? Object.values(d.errors)[0][0] : 'No se pudo guardar'));
+    return d;
+  });
+}
+
+const seccionesDe = id => CATS.filter(c => c.grupo_id === id);
+const cuantos = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
+
 function pintarCategorias(){
-  $('#listaCat').innerHTML = CATS.map((c, i) => `
-    <div class="cat-row" draggable="true" data-id="${c.id}" data-i="${i}"
-      style="display:flex;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid var(--linea-2)">
-      <span style="color:var(--linea);cursor:grab;font-size:15px" aria-hidden="true">⣿</span>
-      <span style="flex:1;font-size:14px">${esc(c.nombre)}</span>
-      <span class="pill">${P.filter(p=>p.s===c.nombre).length} prod.</span>
-      <label class="sw"><input type="checkbox" class="cat-vis" ${c.visible?'checked':''}
-        aria-label="Visibilidad de ${esc(c.nombre)}"><span class="pista"></span></label>
-    </div>`).join('');
+  $('#listaCat').innerHTML = GRUPOS.map(g => {
+    const secciones = seccionesDe(g.id);
+
+    return `
+      <div class="grupo-bloque ${g.visible?'':'oculto'}" data-grupo="${g.id}">
+        <div class="grupo-encab">
+          <input class="gr-nombre" value="${esc(g.nombre)}" maxlength="60"
+            aria-label="Nombre del grupo ${esc(g.nombre)}">
+          <span class="pill">${cuantos(secciones.length, 'sección', 'secciones')}</span>
+          <label class="sw" title="Mostrar u ocultar el grupo entero">
+            <input type="checkbox" class="gr-vis" ${g.visible?'checked':''}
+              aria-label="Visibilidad del grupo ${esc(g.nombre)}"><span class="pista"></span>
+          </label>
+          <button type="button" class="ico-b gr-del" aria-label="Eliminar el grupo ${esc(g.nombre)}">
+            <svg><use href="#i-bote"/></svg></button>
+        </div>
+        <input class="gr-subtitulo" value="${esc(g.subtitulo)}" maxlength="120"
+          placeholder="Frase corta bajo el título (opcional)"
+          aria-label="Subtítulo del grupo ${esc(g.nombre)}">
+
+        <div class="cat-lista">
+          ${secciones.map(c => `
+            <div class="cat-row" draggable="true" data-id="${c.id}">
+              <span class="agarre" aria-hidden="true">⣿</span>
+              <input class="cat-nombre" value="${esc(c.nombre)}" maxlength="80"
+                aria-label="Nombre de la sección ${esc(c.nombre)}">
+              <span class="pill">${cuantos(P.filter(p => p.cat === c.id).length, 'prod.', 'prod.')}</span>
+              <label class="sw"><input type="checkbox" class="cat-vis" ${c.visible?'checked':''}
+                aria-label="Visibilidad de ${esc(c.nombre)}"><span class="pista"></span></label>
+              <button type="button" class="ico-b cat-del" aria-label="Eliminar la sección ${esc(c.nombre)}">
+                <svg><use href="#i-bote"/></svg></button>
+            </div>`).join('') ||
+            '<p class="ayuda" style="padding:10px 0">Este grupo todavía no tiene secciones.</p>'}
+          <button type="button" class="btn mini cat-nueva">
+            <svg><use href="#i-mas"/></svg> Agregar sección aquí</button>
+        </div>
+      </div>`;
+  }).join('') + `
+    <button type="button" class="btn btn-1" id="grupoNuevo" style="margin-top:18px">
+      <svg><use href="#i-mas"/></svg> Agregar grupo</button>`;
 }
 pintarCategorias();
 
+/* ---------- interruptores de visibilidad ---------- */
 $('#listaCat').addEventListener('change', e => {
-  if (!e.target.classList.contains('cat-vis')) return;
-  const c = CATS.find(x => x.id == e.target.closest('.cat-row').dataset.id);
-  const cb = e.target, quiere = cb.checked;
-  cb.disabled = true;
-  fetch(`/panel/categorias/${c.id}/visibilidad`, { method:'PATCH', headers: cab() })
-    .then(r => { if (!r.ok) throw new Error(); return r.json(); })
-    .then(d => { c.visible = d.visible; avisar(d.mensaje); })
-    .catch(() => { cb.checked = !quiere; avisar('No se pudo guardar', true); })
-    .finally(() => { cb.disabled = false; });
+  const cb = e.target;
+
+  if (cb.classList.contains('cat-vis')){
+    const c = CATS.find(x => x.id == cb.closest('.cat-row').dataset.id);
+    cb.disabled = true;
+    pedirJson(`/panel/categorias/${c.id}/visibilidad`, 'PATCH')
+      .then(d => { c.visible = d.visible; avisar(d.mensaje); })
+      .catch(err => { cb.checked = !cb.checked; avisar(err.message, true); })
+      .finally(() => { cb.disabled = false; });
+    return;
+  }
+
+  if (cb.classList.contains('gr-vis')){
+    const bloque = cb.closest('.grupo-bloque');
+    const g = GRUPOS.find(x => x.id == bloque.dataset.grupo);
+    cb.disabled = true;
+    pedirJson(`/panel/grupos/${g.id}/visibilidad`, 'PATCH')
+      .then(d => { g.visible = d.visible; bloque.classList.toggle('oculto', !d.visible); avisar(d.mensaje); })
+      .catch(err => { cb.checked = !cb.checked; avisar(err.message, true); })
+      .finally(() => { cb.disabled = false; });
+  }
 });
 
-let dragI = null;
-$('#listaCat').addEventListener('dragstart', e => {
-  const row = e.target.closest('.cat-row'); if (!row) return;
-  dragI = +row.dataset.i; e.dataTransfer.effectAllowed = 'move';
+/* ---------- renombrar al salir del campo ---------- */
+$('#listaCat').addEventListener('focusout', e => {
+  const campo = e.target;
+
+  if (campo.classList.contains('cat-nombre')){
+    const c = CATS.find(x => x.id == campo.closest('.cat-row').dataset.id);
+    const nombre = campo.value.trim();
+    if (!nombre || nombre === c.nombre){ campo.value = c.nombre; return; }
+
+    pedirJson(`/panel/categorias/${c.id}`, 'PUT', { nombre, grupo_id: c.grupo_id })
+      .then(d => { Object.assign(c, d.categoria); avisar(d.mensaje); pintarTabla(); })
+      .catch(err => { campo.value = c.nombre; avisar(err.message, true); });
+    return;
+  }
+
+  if (campo.classList.contains('gr-nombre') || campo.classList.contains('gr-subtitulo')){
+    const bloque = campo.closest('.grupo-bloque');
+    const g = GRUPOS.find(x => x.id == bloque.dataset.grupo);
+    const nombre = bloque.querySelector('.gr-nombre').value.trim();
+    const subtitulo = bloque.querySelector('.gr-subtitulo').value.trim();
+    if (!nombre){ bloque.querySelector('.gr-nombre').value = g.nombre; return; }
+    if (nombre === g.nombre && subtitulo === g.subtitulo) return;
+
+    pedirJson(`/panel/grupos/${g.id}`, 'PUT', { nombre, subtitulo })
+      .then(d => { Object.assign(g, d.grupo); avisar(d.mensaje); })
+      .catch(err => {
+        bloque.querySelector('.gr-nombre').value = g.nombre;
+        bloque.querySelector('.gr-subtitulo').value = g.subtitulo;
+        avisar(err.message, true);
+      });
+  }
 });
-$('#listaCat').addEventListener('dragover', e => e.preventDefault());
+
+// Enter confirma sin tener que hacer clic fuera.
+$('#listaCat').addEventListener('keydown', e => {
+  if (e.key === 'Enter' && e.target.matches('.cat-nombre, .gr-nombre, .gr-subtitulo')){
+    e.preventDefault(); e.target.blur();
+  }
+});
+
+/* ---------- altas y bajas ---------- */
+$('#listaCat').addEventListener('click', e => {
+  // grupo nuevo
+  if (e.target.closest('#grupoNuevo')){
+    const nombre = prompt('¿Cómo se llama el grupo nuevo?\n(Es uno de los filtros grandes del menú: Café, Fríos, Salados…)');
+    if (!nombre || !nombre.trim()) return;
+
+    pedirJson('/panel/grupos', 'POST', { nombre: nombre.trim() })
+      .then(d => { GRUPOS.push(d.grupo); pintarCategorias(); avisar(d.mensaje); })
+      .catch(err => avisar(err.message, true));
+    return;
+  }
+
+  // sección nueva dentro de un grupo
+  const nueva = e.target.closest('.cat-nueva');
+  if (nueva){
+    const g = GRUPOS.find(x => x.id == nueva.closest('.grupo-bloque').dataset.grupo);
+    const nombre = prompt(`¿Cómo se llama la sección nueva dentro de “${g.nombre}”?`);
+    if (!nombre || !nombre.trim()) return;
+
+    pedirJson('/panel/categorias', 'POST', { nombre: nombre.trim(), grupo_id: g.id })
+      .then(d => {
+        CATS.push(d.categoria);
+        pintarCategorias(); refrescarSelectorCategorias();
+        avisar(d.mensaje);
+      })
+      .catch(err => avisar(err.message, true));
+    return;
+  }
+
+  // borrar sección
+  const borrarCat = e.target.closest('.cat-del');
+  if (borrarCat){
+    const c = CATS.find(x => x.id == borrarCat.closest('.cat-row').dataset.id);
+    if (!confirm(`¿Eliminar la sección “${c.nombre}”?`)) return;
+
+    pedirJson(`/panel/categorias/${c.id}`, 'DELETE')
+      .then(d => {
+        CATS.splice(CATS.indexOf(c), 1);
+        pintarCategorias(); refrescarSelectorCategorias();
+        avisar(d.mensaje);
+      })
+      .catch(err => avisar(err.message, true));
+    return;
+  }
+
+  // borrar grupo
+  const borrarGrupo = e.target.closest('.gr-del');
+  if (borrarGrupo){
+    const g = GRUPOS.find(x => x.id == borrarGrupo.closest('.grupo-bloque').dataset.grupo);
+    if (!confirm(`¿Eliminar el grupo “${g.nombre}”?`)) return;
+
+    pedirJson(`/panel/grupos/${g.id}`, 'DELETE')
+      .then(d => { GRUPOS.splice(GRUPOS.indexOf(g), 1); pintarCategorias(); avisar(d.mensaje); })
+      .catch(err => avisar(err.message, true));
+  }
+});
+
+/* ---------- reordenar secciones arrastrando ---------- */
+let arrastrada = null;
+
+$('#listaCat').addEventListener('dragstart', e => {
+  const row = e.target.closest('.cat-row');
+  if (!row) return;
+  // No arrastrar cuando lo que se quiere es escribir en el nombre.
+  if (e.target.matches('input')){ e.preventDefault(); return; }
+  arrastrada = +row.dataset.id;
+  e.dataTransfer.effectAllowed = 'move';
+});
+
+$('#listaCat').addEventListener('dragover', e => {
+  if (arrastrada !== null) e.preventDefault();
+});
+
 $('#listaCat').addEventListener('drop', e => {
   e.preventDefault();
-  const row = e.target.closest('.cat-row');
-  if (!row || dragI === null) return;
-  const dropI = +row.dataset.i;
-  if (dropI === dragI) { dragI = null; return; }
-  const [movida] = CATS.splice(dragI, 1);
-  CATS.splice(dropI, 0, movida);
-  dragI = null;
+  const destino = e.target.closest('.cat-row');
+  if (!destino || arrastrada === null) return;
+
+  const origen = CATS.find(c => c.id === arrastrada);
+  const sobre = CATS.find(c => c.id == destino.dataset.id);
+  arrastrada = null;
+  if (!origen || !sobre || origen === sobre) return;
+
+  // Soltarla sobre otro grupo la mueve de grupo, que es lo que se espera al
+  // arrastrarla ahí.
+  const cambiaDeGrupo = origen.grupo_id !== sobre.grupo_id;
+  origen.grupo_id = sobre.grupo_id;
+
+  CATS.splice(CATS.indexOf(origen), 1);
+  CATS.splice(CATS.indexOf(sobre), 0, origen);
   pintarCategorias();
-  fetch('/panel/categorias/orden', {
-    method:'POST', headers: cab({ 'Content-Type':'application/json' }),
-    body: JSON.stringify({ ids: CATS.map(c => c.id) }),
-  })
-    .then(r => { if (!r.ok) throw new Error(); avisar('Orden guardado'); })
-    .catch(() => avisar('No se pudo guardar el orden', true));
+
+  const guardar = cambiaDeGrupo
+    ? pedirJson(`/panel/categorias/${origen.id}`, 'PUT',
+        { nombre: origen.nombre, grupo_id: origen.grupo_id })
+    : Promise.resolve();
+
+  guardar
+    .then(() => pedirJson('/panel/categorias/orden', 'POST', { ids: CATS.map(c => c.id) }))
+    .then(() => { avisar('Orden guardado'); pintarTabla(); })
+    .catch(err => avisar(err.message, true));
 });
+
+/** El selector de categoría del cajón y el filtro de la tabla se rehacen
+    cuando cambian las secciones, para no quedar desfasados. */
+function refrescarSelectorCategorias(){
+  $('#fCat').innerHTML = '<option value="todo">Todas las categorías</option>' +
+    CATS.map(c => `<option value="${c.id}">${esc(c.nombre)}</option>`).join('');
+}
 
 /* ==========================================================
    Promociones — toggle activa + crear/editar/borrar

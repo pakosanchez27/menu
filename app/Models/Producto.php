@@ -56,6 +56,9 @@ class Producto extends Model
 
         $data = [
             'id'        => $this->id,
+            // 'cat' es el id y 's' el nombre para mostrar: filtrar por nombre
+            // se rompía en cuanto se renombraba o repetía una sección.
+            'cat'       => $this->categoria_id,
             's'         => $this->categoria->nombre,
             'n'         => $this->nombre,
             'c'         => $this->contiene_cafe ? 1 : 0,
@@ -92,7 +95,6 @@ class Producto extends Model
     public function paraFormulario(): array
     {
         $this->loadMissing(['variantes', 'gruposOpcion.opciones']);
-        $grupo = $this->gruposOpcion->first();
 
         return [
             'id'            => $this->id,
@@ -107,14 +109,16 @@ class Producto extends Model
             'variantes'     => $this->variantes
                 ->map(fn ($v) => ['etiqueta' => $v->etiqueta, 'precio' => (float) $v->precio])
                 ->all(),
-            'grupo_opcion'  => $grupo ? [
-                'titulo'   => $grupo->titulo,
-                'min'      => $grupo->min,
-                'max'      => $grupo->max,
-                'opciones' => $grupo->opciones
+            // TODOS los grupos, no solo el primero: al guardar se reemplazan
+            // por completo, así que devolver uno solo borraba los demás.
+            'grupos_opcion' => $this->gruposOpcion->map(fn ($g) => [
+                'titulo'   => $g->titulo,
+                'min'      => (int) $g->min,
+                'max'      => (int) $g->max,
+                'opciones' => $g->opciones
                     ->map(fn ($o) => ['nombre' => $o->nombre, 'precio_extra' => (float) $o->precio_extra])
                     ->all(),
-            ] : null,
+            ])->all(),
         ];
     }
 }

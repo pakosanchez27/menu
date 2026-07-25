@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Ajuste;
 use App\Models\Categoria;
+use App\Models\Grupo;
 use App\Models\Producto;
 use App\Models\Promocion;
 use App\Services\Agenda;
@@ -13,11 +14,11 @@ class PanelController extends Controller
 {
     public function index(Agenda $agenda)
     {
-        // Categorías ordenadas: {id, nombre, visible} para filtro, select y la vista Categorías.
+        // Grupos (los filtros grandes) y sus secciones, para la vista Categorías.
+        $grupos = Grupo::orderBy('orden')->get()->map->paraPanel()->values();
+
         $categorias = Categoria::orderBy('grupo_id')->orderBy('orden')->get();
-        $cats = $categorias->map(fn (Categoria $c) => [
-            'id' => $c->id, 'nombre' => $c->nombre, 'visible' => (bool) $c->visible,
-        ])->values();
+        $cats = $categorias->map->paraPanel()->values();
 
         // Productos en el formato que consume panel.js (mismo shape del mockup).
         $productos = Producto::with(['categoria', 'variantes', 'gruposOpcion.opciones'])
@@ -46,6 +47,7 @@ class PanelController extends Controller
             ->values();
 
         return view('panel.index', [
+            'grupos'        => $grupos,
             'cats'          => $cats,
             'productos'     => $productos,
             'promos'        => $promos,

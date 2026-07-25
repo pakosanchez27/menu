@@ -122,7 +122,9 @@ class PanelTest extends TestCase
                 'nombre'       => 'Latte',
                 'categoria_id' => $prod->categoria_id,
             ])
-            ->assertJsonStructure(['nombre', 'categoria_id', 'variantes', 'grupo_opcion']);
+            // 'grupos_opcion' en plural: un producto puede tener varios grupos
+            // y el formulario los devuelve todos (ver VariantesYOpcionesTest).
+            ->assertJsonStructure(['nombre', 'categoria_id', 'variantes', 'grupos_opcion']);
     }
 
     public function test_crear_producto_con_variantes_y_opciones(): void

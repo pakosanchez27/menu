@@ -192,14 +192,17 @@ tbody tr.agotado .miniF{filter:grayscale(1);opacity:.6}
 .campo textarea{min-height:78px;resize:vertical;line-height:1.55;font-family:inherit}
 .campo .ayuda{font-size:11.5px;color:var(--tenue);margin-top:4px;line-height:1.5}
 .dos{display:grid;grid-template-columns:1fr 1fr;gap:11px}
-.horario{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;gap:9px;
-  align-items:center;margin-bottom:9px}
-.horario span{font-size:13px}
-/* Bastante ancho para que quepa el "p. m." cuando el navegador usa formato de
-   12 horas — recortado, un cierre de 22:00 se leía como si fuera las 10:00. */
-.horario input[type=time]{width:132px;padding:7px 10px;min-height:38px;border-radius:9px;
-  border:1px solid var(--linea);background:var(--fondo);font-size:13.5px}
-.horario.off span{color:var(--tenue)}
+/* Cada día en dos filas: arriba el nombre, abajo sus horas y el interruptor.
+   En una sola línea las horas quedaban apretadas, sobre todo con el formato
+   de 12 horas ("08:00 a. m."), que ocupa bastante más que "08:00". */
+.horario{display:grid;grid-template-columns:1fr 1fr auto;gap:8px;align-items:center;
+  padding-bottom:11px;margin-bottom:11px;border-bottom:1px solid var(--linea-2)}
+.horario:last-of-type{border-bottom:none;margin-bottom:2px}
+.horario > span{grid-column:1/-1;font-size:13px;font-weight:500}
+.horario input[type=time]{width:100%;padding:7px 10px;min-height:38px;border-radius:9px;
+  border:1px solid var(--linea);background:var(--fondo);font-size:13.5px;
+  font-family:inherit;color:var(--cafe)}
+.horario.off > span{color:var(--tenue)}
 .horario.off input[type=time]{opacity:.42;pointer-events:none}
 
 /* resumen de cómo queda el horario agrupado (lo mismo que ve el cliente) */
@@ -272,6 +275,44 @@ tbody tr.agotado .miniF{filter:grayscale(1);opacity:.6}
 .aviso.on{opacity:1;transform:translate(-50%,0)}
 .aviso svg{width:16px;height:16px;color:#6FD79E}
 .aviso.err svg{color:#F0A08E}
+
+/* ============ grupos y secciones del menú ============ */
+.grupo-bloque{border:1px solid var(--linea);border-radius:11px;padding:14px 16px;
+  margin-bottom:14px;background:var(--fondo)}
+.grupo-bloque.oculto{opacity:.6}
+.grupo-encab{display:flex;align-items:center;gap:10px}
+.gr-nombre{flex:1;font-size:15px;font-weight:500;border:1px solid transparent;
+  background:none;border-radius:8px;padding:6px 9px;min-height:36px;color:var(--cafe);
+  font-family:inherit}
+.gr-subtitulo{width:100%;font-size:12px;color:var(--tenue);border:1px solid transparent;
+  background:none;border-radius:8px;padding:4px 9px;margin-bottom:6px;font-family:inherit}
+.gr-nombre:hover,.gr-subtitulo:hover{border-color:var(--linea)}
+.gr-nombre:focus,.gr-subtitulo:focus{border-color:var(--naranja);background:var(--papel);outline:none}
+
+.cat-lista{padding-left:12px;border-left:2px solid var(--linea-2);margin-top:4px}
+.cat-row{display:flex;align-items:center;gap:10px;padding:5px 0}
+.cat-row .agarre{color:var(--linea);cursor:grab;font-size:15px;flex:none}
+.cat-nombre{flex:1;font-size:14px;border:1px solid transparent;background:none;
+  border-radius:8px;padding:6px 9px;min-height:34px;color:var(--cafe);font-family:inherit}
+.cat-nombre:hover{border-color:var(--linea)}
+.cat-nombre:focus{border-color:var(--naranja);background:var(--papel);outline:none}
+.btn.mini{font-size:12.5px;padding:6px 11px;min-height:32px}
+.btn.mini svg{width:13px;height:13px}
+
+/* ============ variantes y grupos de opciones del producto ============ */
+.var-fila,.op-fila{display:grid;grid-template-columns:1fr 92px auto;gap:8px;
+  align-items:center;margin-bottom:7px}
+.var-fila input,.op-fila input{min-height:38px;padding:7px 10px;border-radius:9px;
+  border:1px solid var(--linea);background:var(--fondo);font-size:13.5px;
+  font-family:inherit;width:100%}
+.ico-b[disabled]{opacity:.3;pointer-events:none}
+.mini-lbl{display:block;font-size:12px;color:var(--tenue);margin-bottom:4px}
+.grupo-caja{border:1px solid var(--linea);border-radius:11px;padding:13px 14px;
+  margin-bottom:11px;background:var(--fondo)}
+.grupo-cab{display:flex;align-items:center;gap:9px;margin-bottom:10px}
+.g-titulo{flex:1;font-size:14px;font-weight:500;min-height:38px;padding:7px 10px;
+  border-radius:9px;border:1px solid var(--linea);background:var(--papel);
+  font-family:inherit;color:var(--cafe)}
 
 /* ============ encuadre de imágenes ============ */
 .rec-velo{position:fixed;inset:0;background:rgba(42,25,14,.62);z-index:80;

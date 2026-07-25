@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AjusteController;
 use App\Http\Controllers\CategoriaController;
+use App\Http\Controllers\GrupoController;
 use App\Http\Controllers\HorarioController;
 use App\Http\Controllers\MenuController;
 use App\Http\Controllers\PanelController;
@@ -34,10 +35,21 @@ Route::middleware('auth')->prefix('panel')->name('panel.')->group(function () {
     Route::post('productos/masivo', [ProductoController::class, 'masivo'])->name('productos.masivo');
     Route::delete('productos/{producto}', [ProductoController::class, 'destroy'])->name('productos.destroy');
 
-    // Categorías
+    // Grupos (los filtros grandes del menú)
+    Route::post('grupos', [GrupoController::class, 'store'])->name('grupos.store');
+    Route::put('grupos/{grupo}', [GrupoController::class, 'update'])->name('grupos.update');
+    Route::patch('grupos/{grupo}/visibilidad', [GrupoController::class, 'visibilidad'])
+        ->name('grupos.visibilidad');
+    Route::post('grupos/orden', [GrupoController::class, 'reordenar'])->name('grupos.orden');
+    Route::delete('grupos/{grupo}', [GrupoController::class, 'destroy'])->name('grupos.destroy');
+
+    // Categorías (las secciones dentro de cada grupo)
+    Route::post('categorias', [CategoriaController::class, 'store'])->name('categorias.store');
+    Route::put('categorias/{categoria}', [CategoriaController::class, 'update'])->name('categorias.update');
     Route::patch('categorias/{categoria}/visibilidad', [CategoriaController::class, 'visibilidad'])
         ->name('categorias.visibilidad');
     Route::post('categorias/orden', [CategoriaController::class, 'reordenar'])->name('categorias.orden');
+    Route::delete('categorias/{categoria}', [CategoriaController::class, 'destroy'])->name('categorias.destroy');
 
     // Promociones
     Route::post('promociones', [PromocionController::class, 'store'])->name('promociones.store');

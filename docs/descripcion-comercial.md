@@ -97,6 +97,14 @@ error o le entra una llamada, al volver sigue ahí.
 ### Productos
 - Dar de alta productos nuevos, editarlos y eliminarlos.
 - Cambiar nombre, sección, ingredientes y precio.
+- **Vender el mismo producto en varias presentaciones**, con el nombre que el
+  negocio quiera y su precio cada una: Chico / Mediano / Grande, Caliente /
+  Frío, 12 oz / 16 oz, Media / Litro… Se agregan y quitan filas libremente, y
+  hay atajos para rellenar las combinaciones más comunes de un clic.
+- **Pedir al cliente que elija opciones**, con tantas preguntas como haga
+  falta: "Elige tu proteína" **y** "Elige tus aderezos" en el mismo platillo.
+  De cada grupo se define cuántas opciones puede elegir (una, hasta tres,
+  opcional…) y **cuánto cuesta cada extra**, si es que cuesta.
 - **Marcar algo como agotado con un solo interruptor** — el cambio se ve en el
   menú de inmediato. Es la acción más usada del día a día.
 - Marcar productos como **destacados** para que aparezcan primero.
@@ -110,10 +118,23 @@ error o le entra una llamada, al volver sigue ahí.
 - Un tablero arriba con los números del día: cuántos productos hay, cuántos
   disponibles, cuántos agotados y cuántos llevan café.
 
-### Secciones del menú
-- Cambiar el **orden** en que aparecen las secciones, arrastrándolas.
-- **Ocultar una sección** del menú sin borrar sus productos (por ejemplo,
-  esconder "Desayunos" por la tarde).
+### Estructura del menú (grupos y secciones)
+El menú se organiza en dos niveles: los **grupos** son los filtros grandes que
+el cliente ve arriba (Café, Fríos, Salados…) y dentro de cada uno van las
+**secciones** (Expressos, Lattes, Paninis…). El dueño controla los dos:
+
+- **Crear grupos y secciones nuevos.** Si mañana el negocio empieza a vender
+  vinos, crea el grupo "Vinos" y sus secciones sin ayuda de nadie.
+- **Renombrar** cualquier grupo o sección haciendo clic sobre su nombre.
+- **Mover una sección de un grupo a otro** arrastrándola.
+- Cambiar el **orden** en que aparecen, arrastrándolas.
+- **Ocultar una sección o un grupo entero** sin borrar sus productos (por
+  ejemplo, esconder "Desayunos" por la tarde).
+- **Borrar** lo que ya no se usa. El sistema **no deja borrar** un grupo con
+  secciones ni una sección con productos: primero avisa cuántos hay, para que
+  nadie se lleve por delante media carta sin querer.
+- Añadir a cada grupo una **frase corta** que se muestra bajo su título en el
+  menú ("Nuestro grano de especialidad").
 
 ### Promociones
 - Crear promociones con título, descripción e **imagen propia**.
@@ -171,6 +192,10 @@ error o le entra una llamada, al volver sigue ahí.
    cuando el cliente está sentado esperando.
 10. **Está en español**, pensado para un dueño de negocio mexicano, no traducido
     a medias.
+11. **Se adapta a cualquier carta, no solo a una cafetería.** El dueño arma la
+    estructura que necesite (grupos, secciones, presentaciones y opciones) sin
+    pedirle permiso a nadie. Esto abre la venta a restaurantes, bares,
+    juguerías, pastelerías o cualquier negocio con menú.
 
 ---
 
@@ -197,25 +222,20 @@ genera un cliente molesto en la primera semana.
   menú; conviene que el negocio ofrezca WiFi.
 - **No está traducido a otros idiomas** para el comensal extranjero.
 
-### Límites actuales que conviene tener presentes
+### Sobre la flexibilidad del menú (ya no es una limitación)
 
-Son cosas que hoy requieren apoyo técnico para modificarse. Se pueden
-desarrollar más adelante, pero **hoy no están**:
+Hasta hace poco había tres límites que obligaban a pedir apoyo técnico. **Los
+tres están resueltos** y ahora son argumentos de venta, no objeciones:
 
-- **Las secciones del menú no se crean desde el panel.** El dueño puede
-  reordenarlas y ocultarlas, pero para agregar una sección nueva (por ejemplo
-  "Vinos") o cambiarle el nombre hace falta configurarlo por detrás.
-- **Los formatos de precio son fijos.** Un producto puede tener precio único, o
-  "Caliente / Frío", o "Crepa / Waffle". Si el negocio maneja otros formatos
-  (Chico / Mediano / Grande), hoy no se captura desde el panel.
-- **Cada producto admite un solo grupo de opciones.** Sirve para "elige tu
-  esencia", pero no para "elige proteína **y** elige aderezo" en el mismo
-  platillo.
+- El dueño **crea, renombra y borra** grupos y secciones del menú por su
+  cuenta. No hace falta que la estructura se parezca a la de una cafetería
+  típica: se adapta a cualquier carta.
+- Las presentaciones son **libres**: cualquier nombre y cuantas haga falta.
+- Cada producto admite **varios grupos de opciones**, cada uno con su propio
+  costo extra.
 
-**Cómo manejarlo en la venta:** el producto está afinado para cafeterías con
-una estructura de menú parecida a la que ya tiene cargada. Para un negocio con
-necesidades distintas, se plantea como una adecuación previa, no como algo que
-el cliente resolverá solo.
+**Se puede vender a cualquier tipo de menú**, no solo a una cafetería con la
+estructura precargada.
 
 ---
 
@@ -235,6 +255,10 @@ el cliente resolverá solo.
 - Maneja promociones de temporada.
 - Ya usa WhatsApp para pedidos, pero le llegan mensajes desordenados.
 - Quiere fotos de sus platillos y su carta de papel no las tiene.
+
+- Negocios con menús complejos: platillos que se arman por partes (elige
+  proteína, elige guarnición, elige aderezo) o que se venden en varios tamaños.
+  El sistema los soporta completos.
 
 **Cliente poco adecuado (mejor no forzar la venta):**
 - Cadenas con varias sucursales y menús distintos por sucursal.
@@ -287,6 +311,17 @@ precisamente el punto del producto.
 No hay nada que desinstalar ni contratos con el equipo del local. El menú de
 papel puede seguir usándose en paralelo desde el primer día.
 
+**"Mi menú no se parece en nada al de una cafetería."**
+No importa. El dueño arma su propia estructura: crea los grupos y secciones que
+necesite, con los nombres que quiera, y define las presentaciones y opciones de
+cada platillo. No hay una plantilla rígida que haya que respetar.
+
+**"Mis platillos se arman por partes, ¿lo aguanta?"**
+Sí. Un platillo puede pedir varias elecciones a la vez ("elige tu proteína" y
+"elige tus aderezos"), cada una con su propio límite de cuántas opciones puede
+marcar el cliente, y cobrando extra por las que lo lleven. Todo eso viaja
+después en el pedido de WhatsApp.
+
 ---
 
 ## 11. Frases listas para material comercial
@@ -297,6 +332,8 @@ papel puede seguir usándose en paralelo desde el primer día.
 - *Tu menú, con tus colores, tu logo y tus fotos. No una plantilla.*
 - *Sin descargar aplicaciones. Escanea y listo.*
 - *Sube el precio del café sin gastar en imprenta.*
+- *¿Empezaste a vender vinos? Agrega la sección tú mismo, en un minuto.*
+- *Chico, mediano o grande. Con o sin extras. Tu carta, como de verdad es.*
 
 ---
 
@@ -309,7 +346,12 @@ papel puede seguir usándose en paralelo desde el primer día.
 4. **Pídele que recargue su pantalla.** Ver el "Agotado" aparecer en vivo es el
    momento que cierra la venta.
 5. **Arma un pedido** con el botón + y muéstrale el mensaje de WhatsApp ya
-   escrito.
+   escrito. Si el prospecto vende algo que se arma por partes, elige un
+   producto con opciones: ver el pedido salir detallado convence solo.
 6. **Cambia el color de la marca** en el panel y recarga el menú.
 
 El paso 4 es el más convincente. Practicarlo.
+
+**Si el prospecto duda de que se adapte a su carta**, agrega este paso: crea
+delante de él un grupo nuevo con el nombre de algo que él venda y agrégale una
+sección. Toma quince segundos y responde la objeción de golpe.

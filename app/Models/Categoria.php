@@ -32,4 +32,22 @@ class Categoria extends Model
     {
         return $q->where('visible', true);
     }
+
+    /**
+     * Forma que consume la vista Categorías del panel.
+     *
+     * 'visible' se lee con getAttribute porque Eloquent ya usa la propiedad
+     * $visible para la serialización: dentro del modelo, $this->visible
+     * devolvería un array vacío en lugar del dato (ver Grupo::paraPanel).
+     */
+    public function paraPanel(): array
+    {
+        return [
+            'id'       => $this->id,
+            'nombre'   => $this->nombre,
+            'grupo_id' => $this->grupo_id,
+            'visible'  => (bool) $this->getAttribute('visible'),
+            'orden'    => (int) $this->orden,
+        ];
+    }
 }
