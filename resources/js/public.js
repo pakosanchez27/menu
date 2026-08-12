@@ -1,5 +1,5 @@
 /* ============================================================
-   Menú público · La tierra del café
+   Menú público
    El HTML se renderiza en el servidor (Blade). Aquí solo se
    filtra/oculta sobre el DOM ya presente — funciona incluso si
    este script no carga.
@@ -41,7 +41,9 @@ $('#chips').addEventListener('click', e => {
   aplicar();
 });
 
-$('#btnCafe').addEventListener('click', function(){
+// Solo existe si algún producto lleva café: un menú sin cafeína no muestra
+// el filtro, así que aquí no se da por hecho que el botón esté.
+$('#btnCafe')?.addEventListener('click', function(){
   sinCafe = !sinCafe;
   this.classList.toggle('on', sinCafe);
   this.setAttribute('aria-pressed', sinCafe);
@@ -292,18 +294,23 @@ if (CFG) (function(){
   pintarPedido();
 })();
 
-/* ---------- cenefa de granos (patrón SVG) ---------- */
+/* ---------- índice lateral: marca el grupo que se está viendo ----------
+   Solo se ve en escritorio; en móvil el observador ni se crea. */
 (function(){
-  const b = encodeURIComponent(
-    `<svg xmlns="http://www.w3.org/2000/svg" width="120" height="34" viewBox="0 0 120 34">
-      ${[[14,17,-30],[42,12,18],[68,20,-12],[96,14,34]].map(([x,y,r])=>
-        `<g transform="translate(${x} ${y}) rotate(${r})">
-          <ellipse rx="9" ry="13" fill="#8A5A2B"/>
-          <ellipse rx="9" ry="13" fill="none" stroke="#4A2C15" stroke-width="1.6"/>
-          <path d="M0 -12 C -3 -6, 3 -2, 0 2 C -3 6, 3 8, 0 12"
-                stroke="#4A2C15" stroke-width="1.6" fill="none" stroke-linecap="round"/>
-        </g>`).join('')}
-    </svg>`);
-  const c = $('#cenefa1');
-  if (c) c.style.backgroundImage = `url("data:image/svg+xml,${b}")`;
+  const enlaces = $$('#indice a');
+  if (!enlaces.length || !('IntersectionObserver' in window)) return;
+
+  const porId = new Map(enlaces.map(a => [a.getAttribute('href').slice(1), a]));
+
+  const observador = new IntersectionObserver(entradas => {
+    entradas.forEach(e => {
+      if (!e.isIntersecting) return;
+      enlaces.forEach(a => a.classList.remove('on'));
+      porId.get(e.target.id)?.classList.add('on');
+    });
+    // La franja de observación es angosta: si el scroll quedó entre dos
+    // grupos, se conserva la última marca en vez de dejar el índice apagado.
+  }, { rootMargin: '-170px 0px -70% 0px' });
+
+  $$('.grupo').forEach(g => observador.observe(g));
 })();

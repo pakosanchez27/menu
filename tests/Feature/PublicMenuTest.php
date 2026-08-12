@@ -8,6 +8,7 @@ use App\Models\Grupo;
 use App\Models\Producto;
 use App\Models\Promocion;
 use App\Models\Variante;
+use App\Support\Tema;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Tests\TestCase;
@@ -83,5 +84,61 @@ class PublicMenuTest extends TestCase
         $this->crearProducto('Agotadito', disponible: false);
 
         $this->get('/')->assertOk()->assertSee('Agotado');
+    }
+
+    public function test_aplica_la_tipografia_la_forma_y_el_modo_de_color(): void
+    {
+        $this->crearProducto();
+        Ajuste::create(['clave' => 'tipografia', 'valor' => 'urbana']);
+        $this->crearAjuste('forma', 'redonda');
+        $this->crearAjuste('tema', 'oscuro');
+
+        $this->get('/')
+            ->assertOk()
+            ->assertSee('data-tema="oscuro"', false)
+            ->assertSee('Space+Grotesk', false)      // la hoja de Google Fonts del preset
+            ->assertSee("--f-titulo:'Space Grotesk'", false)
+            ->assertSee('--r:26px', false);
+    }
+
+    public function test_ignora_una_identidad_visual_invalida(): void
+    {
+        // Un valor corrupto en la base no debe colarse dentro del <style> ni
+        // dejar el menú sin colores: se cae al preset de fábrica.
+        $this->crearProducto();
+        $this->crearAjuste('color_acento', 'red;} body{display:none');
+        $this->crearAjuste('tipografia', '../../etc/passwd');
+
+        $this->get('/')
+            ->assertOk()
+            ->assertDontSee('display:none', false)
+            ->assertSee('--acento:'.Tema::COLORES['color_acento'], false);
+    }
+
+    public function test_el_filtro_sin_cafeina_solo_sale_si_hay_algo_con_cafe(): void
+    {
+        $this->crearProducto('Limonada', cafe: false);
+        $this->get('/')->assertOk()->assertDontSee('Sin cafeína');
+
+        $this->crearProducto('Espresso', cafe: true);
+        $this->get('/')->assertOk()->assertSee('Sin cafeína');
+    }
+
+    public function test_sin_ajustes_no_queda_rastro_del_negocio_original(): void
+    {
+        // La plantilla es genérica: recién instalada no menciona la cafetería
+        // para la que se hizo la primera versión.
+        $this->crearProducto();
+
+        $this->get('/')
+            ->assertOk()
+            ->assertSee('Tu cafetería')
+            ->assertDontSee('La tierra del café')
+            ->assertDontSee('latierradelcafe');
+    }
+
+    private function crearAjuste(string $clave, string $valor): void
+    {
+        Ajuste::create(['clave' => $clave, 'valor' => $valor]);
     }
 }

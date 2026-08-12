@@ -10,6 +10,7 @@ use App\Models\Opcion;
 use App\Models\Producto;
 use App\Models\Promocion;
 use App\Models\Variante;
+use App\Support\Tema;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 
@@ -294,14 +295,20 @@ class MenuSeeder extends Seeder
 
     private function ajustes(): void
     {
+        // Datos de demostración: una cafetería de ejemplo con la plantilla en
+        // sus valores de fábrica, para que se vea cómo queda recién instalada.
         $valores = [
             'nombre'          => 'La tierra del café',
             'frase'           => 'Todo nuestro menú, siempre al día',
             'social'          => '@latierradelcafe',
-            'color_principal' => '#3B2416',
-            'color_acento'    => '#E08A3C',
-            'color_ingr'      => '#D9542B',
-            'color_fondo'     => '#F7F4F1',
+            'tema'            => 'claro',
+            'tipografia'      => 'moderna',
+            'forma'           => 'suave',
+            'nota_pie'        => 'Precios en pesos. Repostería y algunos productos sujetos a disponibilidad.',
+            'color_principal' => Tema::COLORES['color_principal'],
+            'color_acento'    => Tema::COLORES['color_acento'],
+            'color_ingr'      => Tema::COLORES['color_ingr'],
+            'color_fondo'     => Tema::COLORES['color_fondo'],
         ];
 
         foreach ($valores as $clave => $valor) {
