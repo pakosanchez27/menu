@@ -11,6 +11,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="csrf-token" content="{{ csrf_token() }}">
 <title>Panel · {{ $nombreNegocio }}</title>
+@include('partials.icono')
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@1,700&family=Jost:wght@300;400;500;600&display=swap" rel="stylesheet">
@@ -97,9 +98,17 @@
       <svg><use href="#i-ojo"/></svg> Ver menú público</a>
   </nav>
   <div class="sb-pie">
-    <div class="avatar">{{ Tema::monograma(Auth::user()->name) }}</div>
-    <div>
-      <div>{{ Str::limit(Auth::user()->name, 16) }}</div>
+    {{-- El pie identifica al negocio, no a la cuenta: el nombre del usuario es
+         un dato interno y solía traer escrita la marca de otra cafetería. --}}
+    <div class="avatar">
+      @if (!empty($ajustes['logo']))
+        <img src="{{ asset($ajustes['logo']) }}" alt="">
+      @else
+        {{ $monograma }}
+      @endif
+    </div>
+    <div class="sb-pie-txt">
+      <div>{{ $nombreNegocio }}</div>
       <small>Sesión iniciada</small>
     </div>
     <form method="POST" action="{{ route('logout') }}" style="margin-left:auto">

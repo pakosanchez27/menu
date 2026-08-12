@@ -299,6 +299,34 @@ class Tema
     }
 
     /**
+     * Icono de la pestaña del navegador. Si el negocio subió su logotipo, ese
+     * mismo; si todavía no, se dibuja uno con las iniciales sobre el color de
+     * acento, para que la pestaña lleve la marca desde el primer día en vez
+     * del icono de fábrica del framework.
+     */
+    public static function icono(iterable $ajustes = []): string
+    {
+        $ajustes = is_array($ajustes) ? $ajustes : iterator_to_array($ajustes);
+
+        if (! empty($ajustes['logo'])) {
+            return asset($ajustes['logo']);
+        }
+
+        $marca = self::marca($ajustes);
+        $letras = htmlspecialchars(
+            self::monograma(self::nombre($ajustes)), ENT_QUOTES | ENT_XML1, 'UTF-8'
+        );
+
+        $svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">'
+            .'<rect width="64" height="64" rx="14" fill="'.$marca['acento'].'"/>'
+            .'<text x="32" y="34" text-anchor="middle" dominant-baseline="central"'
+            .' font-family="system-ui,-apple-system,sans-serif" font-size="30" font-weight="700"'
+            .' fill="'.self::contraste($marca['acento']).'">'.$letras.'</text></svg>';
+
+        return 'data:image/svg+xml,'.rawurlencode($svg);
+    }
+
+    /**
      * Bloque de variables CSS con toda la identidad. Lo comparten el menú
      * público y el login para que se vean como el mismo negocio.
      */

@@ -137,6 +137,30 @@ class PublicMenuTest extends TestCase
             ->assertDontSee('latierradelcafe');
     }
 
+    public function test_el_icono_de_la_pestana_es_el_logotipo(): void
+    {
+        $this->crearProducto();
+        $this->crearAjuste('logo', 'uploads/marca/logo_prueba.webp');
+
+        $this->get('/')
+            ->assertOk()
+            ->assertSee('<link rel="icon" href="'.asset('uploads/marca/logo_prueba.webp').'"', false)
+            ->assertSee('rel="apple-touch-icon"', false);
+    }
+
+    public function test_sin_logotipo_el_icono_lleva_las_iniciales_del_negocio(): void
+    {
+        // Mejor las iniciales del negocio sobre su color de acento que el
+        // icono de fábrica del framework en la pestaña del cliente.
+        $this->crearProducto();
+        $this->crearAjuste('nombre', 'Café Aurora');
+
+        $this->get('/')
+            ->assertOk()
+            ->assertSee('<link rel="icon" href="data:image/svg+xml,', false)
+            ->assertSee(rawurlencode('>CA</text>'), false);
+    }
+
     private function crearAjuste(string $clave, string $valor): void
     {
         Ajuste::create(['clave' => $clave, 'valor' => $valor]);

@@ -44,7 +44,7 @@
 @else
   <meta name="theme-color" content="{{ Tema::fondoVisible($ajustes, $tema === 'oscuro') }}">
 @endif
-@if ($portada)<link rel="icon" href="{{ $portada }}">@endif
+@include('partials.icono')
 
 {{-- Al compartir el enlace por WhatsApp o redes se ve la tarjeta del negocio --}}
 <meta property="og:type" content="restaurant.menu">

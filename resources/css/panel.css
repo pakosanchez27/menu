@@ -112,7 +112,11 @@ svg{display:block}
   display:flex;align-items:center;gap:10px;font-size:12.5px}
 .avatar{width:30px;height:30px;border-radius:50%;background:var(--naranja);
   display:grid;place-items:center;font-weight:600;font-size:12px;
-  color:var(--acento-txt);flex:none}
+  color:var(--acento-txt);flex:none;overflow:hidden}
+.avatar img{width:100%;height:100%;object-fit:cover}
+/* Un nombre largo se recorta en vez de empujar al botón de cerrar sesión */
+.sb-pie-txt{min-width:0}
+.sb-pie-txt > div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sb-pie small{display:block;color:var(--sb-txt-3);font-size:11px}
 .sb-salir{margin-left:auto;color:var(--sb-txt-3);padding:6px;border-radius:8px}
 .sb-salir:hover{background:rgba(255,255,255,.08);color:var(--sb-txt)}

@@ -13,6 +13,7 @@
         <meta name="csrf-token" content="{{ csrf_token() }}">
 
         <title>{{ $nombre }} — Acceso</title>
+        @include('partials.icono', ['ajustes' => $a])
 
         <link rel="preconnect" href="https://fonts.googleapis.com">
         <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
