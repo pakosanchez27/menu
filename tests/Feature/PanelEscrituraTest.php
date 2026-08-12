@@ -42,6 +42,36 @@ class PanelEscrituraTest extends TestCase
         $this->assertDatabaseHas('ajustes', ['clave' => 'color_acento', 'valor' => '#123456']);
     }
 
+    public function test_guardar_identidad_visual(): void
+    {
+        $this->login();
+
+        $this->putJson('/panel/ajustes', [
+            'tema' => 'oscuro', 'tipografia' => 'natural', 'forma' => 'recta',
+            'nota_pie' => 'Precios en pesos.',
+        ])->assertOk()->assertJson(['ok' => true]);
+
+        $this->assertDatabaseHas('ajustes', ['clave' => 'tema', 'valor' => 'oscuro']);
+        $this->assertDatabaseHas('ajustes', ['clave' => 'tipografia', 'valor' => 'natural']);
+        $this->assertDatabaseHas('ajustes', ['clave' => 'forma', 'valor' => 'recta']);
+    }
+
+    public function test_rechaza_una_identidad_visual_fuera_de_catalogo(): void
+    {
+        // Los colores acaban dentro de un <style> del menú público y los presets
+        // se traducen a nombres de fuentes: solo entran valores conocidos.
+        $this->login();
+
+        $this->putJson('/panel/ajustes', ['color_acento' => 'red;} body{display:none'])
+            ->assertStatus(422)->assertJsonValidationErrors('color_acento');
+
+        $this->putJson('/panel/ajustes', ['tipografia' => 'comic'])
+            ->assertStatus(422)->assertJsonValidationErrors('tipografia');
+
+        $this->putJson('/panel/ajustes', ['tema' => 'neon'])
+            ->assertStatus(422)->assertJsonValidationErrors('tema');
+    }
+
     public function test_toggle_visibilidad_de_categoria(): void
     {
         $this->login();

@@ -4,8 +4,10 @@ namespace App\Http\Controllers;
 
 use App\Models\Ajuste;
 use App\Services\ProcesadorImagen;
+use App\Support\Tema;
 use App\Support\Whatsapp;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 class AjusteController extends Controller
 {
@@ -38,6 +40,10 @@ class AjusteController extends Controller
      */
     public function update(Request $request)
     {
+        // Los colores acaban dentro de un <style> del menú público: se exige
+        // hexadecimal para que nadie pueda colar reglas CSS por ahí.
+        $hex = ['nullable', 'string', 'regex:/^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/'];
+
         $datos = $request->validate([
             'nombre'          => ['nullable', 'string', 'max:255'],
             'frase'           => ['nullable', 'string', 'max:255'],
@@ -47,10 +53,15 @@ class AjusteController extends Controller
             'wa_lada'         => ['nullable', 'string', 'max:4', 'regex:/^\+?\d*$/'],
             'wa_msg'          => ['nullable', 'string', 'max:500'],
             'social'          => ['nullable', 'string', 'max:255'],
-            'color_principal' => ['nullable', 'string', 'max:9'],
-            'color_acento'    => ['nullable', 'string', 'max:9'],
-            'color_ingr'      => ['nullable', 'string', 'max:9'],
-            'color_fondo'     => ['nullable', 'string', 'max:9'],
+            'nota_pie'        => ['nullable', 'string', 'max:600'],
+            'color_principal' => $hex,
+            'color_acento'    => $hex,
+            'color_ingr'      => $hex,
+            'color_fondo'     => $hex,
+            // Presets de la plantilla: solo valores conocidos (ver App\Support\Tema).
+            'tema'            => ['nullable', Rule::in(array_keys(Tema::TEMAS))],
+            'tipografia'      => ['nullable', Rule::in(array_keys(Tema::FUENTES))],
+            'forma'           => ['nullable', Rule::in(array_keys(Tema::FORMAS))],
         ]);
 
         foreach ($datos as $clave => $valor) {

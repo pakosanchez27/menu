@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Ajuste;
 use App\Models\Categoria;
 use App\Models\Grupo;
 use App\Models\Producto;
@@ -44,12 +45,63 @@ class PanelTest extends TestCase
     public function test_el_dueno_ve_el_panel_con_sus_productos(): void
     {
         $user = User::factory()->create();
+        Ajuste::create(['clave' => 'nombre', 'valor' => 'Café Aurora']);
         $this->productoDePrueba('Capuchino Cremoso');
 
         $this->actingAs($user)->get('/panel')
             ->assertOk()
-            ->assertSee('La tierra del café')   // marca del sidebar
+            ->assertSee('Café Aurora')          // marca del sidebar, no un nombre fijo
             ->assertSee('Capuchino Cremoso');   // producto inyectado en el JSON
+    }
+
+    public function test_el_panel_lleva_los_colores_del_negocio(): void
+    {
+        // El dueño trabaja aquí todos los días: el panel se ve como su marca,
+        // igual que el menú, y de esos colores salen sus grises y sus bordes.
+        $user = User::factory()->create();
+        Ajuste::create(['clave' => 'color_acento', 'valor' => '#3E8FB0']);
+        Ajuste::create(['clave' => 'color_principal', 'valor' => '#152331']);
+
+        $this->actingAs($user)->get('/panel')
+            ->assertOk()
+            ->assertSee('--acento:#3E8FB0', false)
+            ->assertSee('--marca:#152331', false)
+            ->assertSee('--acento-txt:#161514', false);   // texto oscuro sobre ese azul
+    }
+
+    public function test_el_panel_no_trae_ninguna_marca_de_fabrica(): void
+    {
+        // Sin ajustes, el panel se presenta neutro: nada de la cafetería para la
+        // que se hizo la primera versión debe quedar escrito en la plantilla.
+        $user = User::factory()->create();
+
+        $this->actingAs($user)->get('/panel')
+            ->assertOk()
+            ->assertSee('Tu cafetería')
+            ->assertDontSee('La tierra del café');
+    }
+
+    public function test_el_panel_usa_el_logotipo_como_icono_de_pestana(): void
+    {
+        $user = User::factory()->create();
+        Ajuste::create(['clave' => 'logo', 'valor' => 'uploads/marca/logo_prueba.webp']);
+
+        $this->actingAs($user)->get('/panel')
+            ->assertOk()
+            ->assertSee('<link rel="icon" href="'.asset('uploads/marca/logo_prueba.webp').'"', false);
+    }
+
+    public function test_el_pie_de_la_barra_muestra_el_negocio_no_la_cuenta(): void
+    {
+        // El nombre del usuario es un dato interno y suele traer arrastrada la
+        // marca de otro negocio: junto a «cerrar sesión» va el nombre real.
+        $user = User::factory()->create(['name' => 'La tierra del café']);
+        Ajuste::create(['clave' => 'nombre', 'valor' => 'Café Aurora']);
+
+        $this->actingAs($user)->get('/panel')
+            ->assertOk()
+            ->assertSee('Café Aurora')
+            ->assertDontSee('La tierra del café');
     }
 
     public function test_el_toggle_invierte_la_disponibilidad_y_responde_json(): void

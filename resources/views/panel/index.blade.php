@@ -1,25 +1,31 @@
+@php
+    use App\Support\Tema;
+
+    $nombreNegocio = Tema::nombre($ajustes);
+    $monograma = Tema::monograma($nombreNegocio);
+@endphp
 <!DOCTYPE html>
 <html lang="es">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="csrf-token" content="{{ csrf_token() }}">
-<title>Panel · La tierra del café</title>
+<title>Panel · {{ $nombreNegocio }}</title>
+@include('partials.icono')
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@1,700&family=Jost:wght@300;400;500;600&display=swap" rel="stylesheet">
+{{-- Un grosor de cada tipografía disponible: solo para la vista previa de la
+     identidad visual, donde se cambia de estilo sin recargar la página. --}}
+<link href="{{ Tema::urlFuentesPanel() }}" rel="stylesheet" media="print" onload="this.media='all'">
 @vite(['resources/css/panel.css', 'resources/js/panel.js'])
+{{-- La marca del negocio también manda aquí: el panel toma los mismos colores
+     que el menú público, y de ellos salen sus grises, bordes y superficies. --}}
+<style>{!! Tema::variables($ajustes) !!}</style>
 </head>
 <body>
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
-  <symbol id="bean" viewBox="0 0 24 24">
-    <g transform="rotate(-32 12 12)">
-      <ellipse cx="12" cy="12" rx="6.4" ry="9.6" fill="currentColor"/>
-      <path d="M12 3.2 C 9.6 7, 14.4 10.5, 12 14 C 9.6 17.5, 14.4 18, 12 20.8"
-            stroke="#FFF" stroke-width="1.5" fill="none" stroke-linecap="round" opacity=".85"/>
-    </g>
-  </symbol>
   <symbol id="i-prod" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
     <path d="M3 7.5 12 3l9 4.5v9L12 21l-9-4.5z"/><path d="M3 7.5 12 12l9-4.5M12 12v9"/></symbol>
   <symbol id="i-promo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
@@ -50,16 +56,36 @@
     <path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></symbol>
   <symbol id="i-salir" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
     <path d="M15 4h3a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-3M10 8l-4 4 4 4M6 12h11"/></symbol>
+  {{-- Taza: marca los productos con cafeína, igual que en el menú público --}}
+  <symbol id="i-taza" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
+          stroke-linecap="round" stroke-linejoin="round">
+    <path d="M4 8.5h13v4.8a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5V8.5Z"/>
+    <path d="M17 10h1.4a2.4 2.4 0 0 1 0 4.8H17"/>
+    <path d="M8.4 3.2c-.7 1-.7 1.8 0 2.8M12 3.2c-.7 1-.7 1.8 0 2.8"/></symbol>
+  {{-- Hueco de una foto que todavía no existe --}}
+  <symbol id="i-foto" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+    <rect x="3" y="5" width="18" height="14" rx="2.5"/>
+    <circle cx="8.5" cy="10" r="1.5"/><path d="m4 17 4.5-4.5L13 17l3-2.5 4 3.5"/></symbol>
 </svg>
 
 <!-- ===================== SIDEBAR ===================== -->
+{{-- Fondo oscuro tras la barra abierta en móvil: tocarlo la cierra --}}
+<div class="sb-velo" id="sbVelo"></div>
 <aside class="sb" id="sb">
   <div class="sb-marca">
-    <div class="sb-sello"><svg><use href="#bean"/></svg></div>
-    <div>
-      <b>La tierra del café</b>
+    <div class="sb-sello">
+      @if (!empty($ajustes['logo']))
+        <img src="{{ asset($ajustes['logo']) }}" alt="">
+      @else
+        <b>{{ $monograma }}</b>
+      @endif
+    </div>
+    <div class="sb-marca-txt">
+      <b>{{ $nombreNegocio }}</b>
       <span>Panel</span>
     </div>
+    {{-- Solo en móvil: ahí la barra tapa el botón que la abrió --}}
+    <button class="sb-x" id="sbCerrar" aria-label="Cerrar menú"><svg><use href="#i-x"/></svg></button>
   </div>
   <nav class="sb-nav">
     <h5>Menú</h5>
@@ -72,9 +98,17 @@
       <svg><use href="#i-ojo"/></svg> Ver menú público</a>
   </nav>
   <div class="sb-pie">
-    <div class="avatar">LT</div>
-    <div>
-      <div>{{ Str::limit(Auth::user()->name, 16) }}</div>
+    {{-- El pie identifica al negocio, no a la cuenta: el nombre del usuario es
+         un dato interno y solía traer escrita la marca de otra cafetería. --}}
+    <div class="avatar">
+      @if (!empty($ajustes['logo']))
+        <img src="{{ asset($ajustes['logo']) }}" alt="">
+      @else
+        {{ $monograma }}
+      @endif
+    </div>
+    <div class="sb-pie-txt">
+      <div>{{ $nombreNegocio }}</div>
       <small>Sesión iniciada</small>
     </div>
     <form method="POST" action="{{ route('logout') }}" style="margin-left:auto">
@@ -87,7 +121,8 @@
 <div class="main">
   <!-- ===================== TOP ===================== -->
   <header class="top">
-    <button class="hamb" id="hamb" aria-label="Abrir menú"><svg><use href="#i-menu"/></svg></button>
+    <button class="hamb" id="hamb" aria-label="Abrir menú" aria-controls="sb" aria-expanded="false">
+      <svg><use href="#i-menu"/></svg></button>
     <div>
       <h1 id="tTit">Productos</h1>
       <p id="tSub">Administra tu catálogo completo</p>
@@ -169,13 +204,19 @@
       <div class="paneles">
         <div class="panel">
           <h2>Datos del negocio</h2>
-          <div class="campo"><label>Nombre</label><input id="a-nombre" value="{{ $ajustes['nombre'] ?? 'La tierra del café' }}"></div>
+          <div class="campo"><label>Nombre</label>
+            <input id="a-nombre" value="{{ $ajustes['nombre'] ?? '' }}" placeholder="Nombre de tu cafetería">
+            <p class="ayuda">Encabeza el menú y sale en el buscador y al compartir el enlace.</p></div>
           <div class="campo"><label>Frase corta</label>
-            <input id="a-frase" value="{{ $ajustes['frase'] ?? 'Todo nuestro menú, siempre al día' }}">
-            <p class="ayuda">Se muestra debajo del logotipo en el menú.</p></div>
+            <input id="a-frase" value="{{ $ajustes['frase'] ?? '' }}" placeholder="Todo nuestro menú, siempre al día">
+            <p class="ayuda">Se muestra debajo del nombre en el menú.</p></div>
           <div class="campo"><label>Dirección</label>
-            <textarea id="a-direccion">{{ $ajustes['direccion'] ?? "Av. Ejemplo 123, Col. Centro\nCd. Nezahualcóyotl, Estado de México" }}</textarea></div>
+            <textarea id="a-direccion" placeholder="Calle y número, colonia, ciudad">{{ $ajustes['direccion'] ?? '' }}</textarea></div>
           <div class="campo"><label>Link de Google Maps</label><input id="a-maps" value="{{ $ajustes['maps'] ?? '' }}" placeholder="https://maps.app.goo.gl/…"></div>
+          <div class="campo"><label>Nota al pie del menú</label>
+            <textarea id="a-nota_pie" placeholder="Ej. Precios en pesos. Repostería sujeta a disponibilidad.">{{ $ajustes['nota_pie'] ?? '' }}</textarea>
+            <p class="ayuda">Letra chica al final del menú: alérgenos, disponibilidad, propina…
+              Si lo dejas vacío no aparece nada.</p></div>
         </div>
 
         <div class="panel">
@@ -193,9 +234,10 @@
             </p>
             <p class="wa-previa" id="waPrevia"></p></div>
           <div class="campo"><label>Mensaje pre-llenado</label>
-            <textarea id="a-wa_msg">{{ $ajustes['wa_msg'] ?? '¡Hola La tierra del café! Quiero hacer un pedido:' }}</textarea>
+            <textarea id="a-wa_msg" placeholder="¡Hola! Quiero hacer un pedido:">{{ $ajustes['wa_msg'] ?? '' }}</textarea>
             <p class="ayuda">Es lo que aparece escrito cuando el cliente abre WhatsApp.</p></div>
-          <div class="campo"><label>Instagram / Facebook</label><input id="a-social" value="{{ $ajustes['social'] ?? '@latierradelcafe' }}"></div>
+          <div class="campo"><label>Instagram / Facebook</label>
+            <input id="a-social" value="{{ $ajustes['social'] ?? '' }}" placeholder="@tucafeteria"></div>
         </div>
 
         <div class="panel">
@@ -240,8 +282,19 @@
           </div>
         </div>
 
+        @php
+          $marca = Tema::marca($ajustes);
+          $fuenteSel = Tema::fuente($ajustes['tipografia'] ?? null);
+          $formaSel = Tema::forma($ajustes['forma'] ?? null);
+        @endphp
         <div class="panel">
           <h2>Identidad visual</h2>
+          <p class="ayuda" style="margin-bottom:16px">
+            El menú público es una plantilla en blanco: aquí decides de qué color es,
+            con qué letra se lee y qué tan redondeado se ve. Los cambios se aplican en
+            cuanto guardas, sin tocar código.
+          </p>
+
           <div class="campo"><label>Logotipo</label>
             <input type="file" id="a-logo-input" accept="image/jpeg,image/png,image/webp" hidden>
             <div class="suelta" id="a-logo-zona">
@@ -252,17 +305,106 @@
                 <svg><use href="#i-subir"/></svg>
                 Arrastra el logo aquí o haz clic para elegirlo
               @endif
-              <br><small style="font-size:11.5px">PNG con fondo transparente, mínimo 400×400</small>
+              <br><small style="font-size:11.5px">PNG con fondo transparente, mínimo 400×400.
+                Mientras no haya logo, el menú usa las iniciales del negocio.</small>
             </div>
           </div>
+
+          <div class="campo"><label>Combinaciones listas</label>
+            <div class="paletas" id="paletas">
+              @foreach (Tema::PALETAS as $paleta)
+                <button type="button" class="paleta" title="Aplicar «{{ $paleta['nombre'] }}»"
+                        data-colores="{{ implode(',', $paleta['colores']) }}">
+                  <span class="paleta-tiras">
+                    @foreach ($paleta['colores'] as $color)
+                      <i style="background:{{ $color }}"></i>
+                    @endforeach
+                  </span>
+                  <small>{{ $paleta['nombre'] }}</small>
+                </button>
+              @endforeach
+            </div>
+            <p class="ayuda">Un punto de partida. Después puedes ajustar cada color a mano.</p>
+          </div>
+
           <div class="campo"><label>Colores de la marca</label>
             <div class="colores">
-              <div class="color-c"><input id="a-color_principal" type="color" value="{{ $ajustes['color_principal'] ?? '#3B2416' }}" aria-label="Color principal"><small>Principal</small></div>
-              <div class="color-c"><input id="a-color_acento" type="color" value="{{ $ajustes['color_acento'] ?? '#E08A3C' }}" aria-label="Color de acento"><small>Acento</small></div>
-              <div class="color-c"><input id="a-color_ingr" type="color" value="{{ $ajustes['color_ingr'] ?? '#D9542B' }}" aria-label="Color de ingredientes"><small>Ingredientes</small></div>
-              <div class="color-c"><input id="a-color_fondo" type="color" value="{{ $ajustes['color_fondo'] ?? '#F7F4F1' }}" aria-label="Color de fondo"><small>Fondo</small></div>
+              <div class="color-c"><input id="a-color_principal" type="color" value="{{ $marca['principal'] }}" aria-label="Color principal"><small>Principal</small></div>
+              <div class="color-c"><input id="a-color_acento" type="color" value="{{ $marca['acento'] }}" aria-label="Color de acento"><small>Acento</small></div>
+              <div class="color-c"><input id="a-color_ingr" type="color" value="{{ $marca['realce'] }}" aria-label="Color destacado"><small>Destacado</small></div>
+              <div class="color-c"><input id="a-color_fondo" type="color" value="{{ $marca['fondo'] }}" aria-label="Color de fondo"><small>Fondo</small></div>
             </div>
-            <p class="ayuda">El menú toma estos colores al instante. No hace falta tocar código.</p>
+            <p class="ayuda">
+              <b>Principal</b>: el texto y las piezas oscuras. <b>Acento</b>: botones y filtros.
+              <b>Destacado</b>: los ingredientes. <b>Fondo</b>: el papel del menú.
+              El resto de tonos (bordes, grises, sombras) se calcula solo a partir de estos cuatro.
+            </p>
+          </div>
+
+          <div class="dos">
+            <div class="campo"><label>Tipografía</label>
+              <select id="a-tipografia">
+                @foreach (Tema::FUENTES as $clave => $fuente)
+                  <option value="{{ $clave }}" data-pista="{{ $fuente['pista'] }}"
+                    @selected(($ajustes['tipografia'] ?? 'moderna') === $clave)>{{ $fuente['nombre'] }}</option>
+                @endforeach
+              </select>
+              <p class="ayuda" id="pistaTipografia">{{ $fuenteSel['pista'] }}</p>
+            </div>
+            <div class="campo"><label>Esquinas</label>
+              <select id="a-forma">
+                @foreach (Tema::FORMAS as $clave => $forma)
+                  <option value="{{ $clave }}" data-pista="{{ $forma['pista'] }}"
+                    @selected(($ajustes['forma'] ?? 'suave') === $clave)>{{ $forma['nombre'] }}</option>
+                @endforeach
+              </select>
+              <p class="ayuda" id="pistaForma">{{ $formaSel['pista'] }}</p>
+            </div>
+          </div>
+
+          <div class="campo"><label>Modo de color</label>
+            <select id="a-tema">
+              @foreach (Tema::TEMAS as $clave => $modo)
+                <option value="{{ $clave }}" data-pista="{{ $modo['pista'] }}"
+                  @selected(Tema::tema($ajustes['tema'] ?? null) === $clave)>{{ $modo['nombre'] }}</option>
+              @endforeach
+            </select>
+            <p class="ayuda" id="pistaTema">{{ Tema::TEMAS[Tema::tema($ajustes['tema'] ?? null)]['pista'] }}</p>
+          </div>
+
+          {{-- Vista previa: el dueño ve su marca aplicada antes de guardar. --}}
+          <div class="campo" style="margin-bottom:0"><label>Vista previa</label>
+            <div class="previa" id="previa" data-tema="{{ Tema::tema($ajustes['tema'] ?? null) }}"
+                 style="--pv-marca:{{ $marca['principal'] }};--pv-acento:{{ $marca['acento'] }};
+                        --pv-realce:{{ $marca['realce'] }};--pv-base:{{ $marca['fondo'] }};
+                        --pv-r:{{ $formaSel['r'] }};--pv-pill:{{ $formaSel['pill'] }};
+                        --pv-titulo:{{ $fuenteSel['titulo'] }},serif;--pv-texto-f:{{ $fuenteSel['texto'] }},sans-serif;
+                        --pv-italica:{{ $fuenteSel['italica'] }};--pv-peso:{{ $fuenteSel['peso'] }}">
+              <div class="pv-filo"></div>
+              <div class="pv-hdr">
+                <span class="pv-sello" id="pvSello">
+                  @if (!empty($ajustes['logo']))
+                    <img src="{{ asset($ajustes['logo']) }}" alt="">
+                  @else
+                    {{ $monograma }}
+                  @endif
+                </span>
+                <b class="pv-nombre" id="pvNombre">{{ $nombreNegocio }}</b>
+                <span class="pv-estado">Abierto</span>
+              </div>
+              <div class="pv-cpo">
+                <div class="pv-chips"><span class="on">Todo</span><span>Café</span><span>Salados</span></div>
+                <div class="pv-card">
+                  <div class="pv-foto" id="pvFoto">{{ $monograma }}</div>
+                  <div class="pv-txt">
+                    <b>Capuchino</b>
+                    <span class="pv-ingr">Espresso doble, leche vaporizada, canela</span>
+                    <span class="pv-pie"><i class="pv-pz">$48</i><i class="pv-add">+</i></span>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <p class="ayuda">Una muestra del menú con tu marca. Guarda para aplicarlo de verdad.</p>
           </div>
         </div>
 
@@ -313,6 +455,7 @@
     CATS:  @json($cats),
     P:     @json($productos),
     PROMOS:@json($promos),
+    TEMA:  @json(Tema::paraPanel()),
     DIAS:  @json($dias),
     ESPECIALES: @json($especiales),
     maxSubidaKb: @json($maxSubidaKb),

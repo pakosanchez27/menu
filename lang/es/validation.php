@@ -228,10 +228,14 @@ return [
         'wa_msg' => 'el mensaje de WhatsApp',
         'social' => 'la red social',
         'logo' => 'el logotipo',
+        'nota_pie' => 'la nota al pie',
         'color_principal' => 'el color principal',
         'color_acento' => 'el color de acento',
-        'color_ingr' => 'el color de ingredientes',
+        'color_ingr' => 'el color destacado',
         'color_fondo' => 'el color de fondo',
+        'tema' => 'el modo de color',
+        'tipografia' => 'la tipografía',
+        'forma' => 'el estilo de esquinas',
 
         // Horarios
         'horarios' => 'los horarios',

@@ -16,10 +16,12 @@ class UsuarioDuenoSeeder extends Seeder
      */
     public function run(): void
     {
+        // El nombre del negocio no vive aquí sino en los ajustes (lo edita el
+        // dueño desde el panel): este es solo el nombre de la cuenta.
         User::updateOrCreate(
             ['email' => 'javier.sanchezjps27@gmail.com'],
             [
-                'name'     => 'La tierra del café',
+                'name'     => 'Dueño',
                 'password' => Hash::make('cafe1234'),
             ]
         );

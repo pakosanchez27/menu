@@ -1,7 +1,7 @@
 /* ==========================================================
-   Panel · La tierra del café
-   Diseño adaptado del mockup. Datos desde MySQL (window.__PANEL)
-   y acciones de escritura contra endpoints reales de Laravel.
+   Panel de administración
+   Datos desde MySQL (window.__PANEL) y acciones de escritura
+   contra endpoints reales de Laravel.
    ========================================================== */
 import { encuadrar } from './recorte.js';
 
@@ -13,6 +13,7 @@ const CATS   = D.CATS ?? [];     // [{id, nombre, grupo_id, visible}, ...]
 const PROMOS = D.PROMOS ?? [];
 const DIAS   = D.DIAS ?? [];   // [{dia, nombre, abre, cierra, cerrado}, ...]
 const ESPECIALES = D.ESPECIALES ?? [];
+const TEMA   = D.TEMA ?? { fuentes:{}, formas:{} };   // presets de identidad visual
 const CSRF   = D.csrf;
 const BASE   = D.base;        // /panel/productos
 const P = (D.P ?? []).map(x => ({ sel: false, ...x }));
@@ -20,13 +21,49 @@ const P = (D.P ?? []).map(x => ({ sel: false, ...x }));
 /* ---------- utilidades ---------- */
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
-const bean = '<svg><use href="#bean"/></svg>';
+const taza = '<svg><use href="#i-taza"/></svg>';
+const sinFoto = '<svg><use href="#i-foto"/></svg>';
 const esc = s => String(s ?? '')
   .replace(/&/g, '&amp;').replace(/"/g, '&quot;')
   .replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
-function tinte(t){ let h=0; for(const ch of t) h=(h*31+ch.charCodeAt(0))%360;
-  return `hsl(${24+(h%26)} 32% ${85+h%6}%)`; }
+/* Texto legible sobre un color de marca. Réplica de App\Support\Tema::contraste():
+   sin esto, un acento claro dejaría los botones con texto blanco ilegible. */
+function contraste(hex){
+  const n = hex.replace('#','');
+  const partes = n.length === 3 ? [...n].map(c => c + c) : [n.slice(0,2), n.slice(2,4), n.slice(4,6)];
+  const [r, g, b] = partes.map(x => {
+    const c = parseInt(x, 16) / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  const l = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  return (1.05 / (l + 0.05)) >= ((l + 0.05) / 0.05) ? '#FFFFFF' : '#161514';
+}
+
+/* Iniciales del negocio. Réplica de App\Support\Tema::monograma(). */
+function monograma(nombre){
+  const menores = ['de','del','la','las','el','los','y','e','a','the','of'];
+  const palabras = nombre.split(/[\s·\-–—]+/).filter(Boolean);
+  const utiles = palabras.filter(p => !menores.includes(p.toLowerCase()));
+  const base = (utiles.length ? utiles : palabras).slice(0, 2);
+  return base.map(p => [...p][0]).join('').toUpperCase() || '·';
+}
+
+/* El panel lleva la marca del negocio, así que al guardar se repinta solo:
+   de otro modo el dueño cambiaría los colores y no vería nada hasta recargar. */
+function aplicarMarcaAlPanel(){
+  const raiz = document.documentElement.style;
+  const color = id => $(id)?.value;
+  const marca = color('#a-color_principal'), acento = color('#a-color_acento');
+  if (!marca || !acento) return;
+
+  raiz.setProperty('--marca', marca);
+  raiz.setProperty('--acento', acento);
+  raiz.setProperty('--realce', color('#a-color_ingr'));
+  raiz.setProperty('--base', color('#a-color_fondo'));
+  raiz.setProperty('--marca-txt', contraste(marca));
+  raiz.setProperty('--acento-txt', contraste(acento));
+}
 
 function avisar(msg, err=false){
   $('#avisoTxt').textContent = msg;
@@ -86,11 +123,24 @@ function irA(v){
   $('#tTit').textContent = TITULOS[v][0];
   $('#tSub').textContent = TITULOS[v][1];
   $('#tAcc').innerHTML = ACCIONES[v];
-  $('#sb').classList.remove('abierta');
+  menuLateral(false);
   window.scrollTo({top:0});
 }
 $$('.sb-b').forEach(b => b.dataset.v && b.addEventListener('click', () => irA(b.dataset.v)));
-$('#hamb').addEventListener('click', () => $('#sb').classList.toggle('abierta'));
+
+/* En móvil la barra lateral se despliega encima del contenido y tapa el botón
+   que la abrió, así que necesita sus propias salidas: la X, el fondo y Escape. */
+function menuLateral(abrir){
+  $('#sb').classList.toggle('abierta', abrir);
+  $('#sbVelo').classList.toggle('on', abrir);
+  $('#hamb').setAttribute('aria-expanded', abrir);
+}
+$('#hamb').addEventListener('click', () => menuLateral(!$('#sb').classList.contains('abierta')));
+$('#sbCerrar').addEventListener('click', () => menuLateral(false));
+$('#sbVelo').addEventListener('click', () => menuLateral(false));
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && $('#sb').classList.contains('abierta')) menuLateral(false);
+});
 
 /* ==========================================================
    Tabla de productos
@@ -128,7 +178,7 @@ function pintarTabla(){
         <td><input type="checkbox" class="chk fila-chk" ${it.sel?'checked':''} aria-label="Seleccionar ${esc(it.n)}"></td>
         <td>
           <div class="celda-prod">
-            <div class="miniF" style="background:${tinte(it.n)}">${it.thumb ? `<img src="${it.thumb}" alt="" loading="lazy">` : bean}</div>
+            <div class="miniF">${it.thumb ? `<img src="${it.thumb}" alt="" loading="lazy">` : sinFoto}</div>
             <div>
               <div class="p-nom">${esc(it.n)}</div>
               ${it.ing?`<div class="p-sub">${esc(it.ing)}</div>`:
@@ -138,7 +188,7 @@ function pintarTabla(){
         </td>
         <td><span class="pill">${esc(it.s)}</span></td>
         <td class="precio-cel">${precioCel(it)}</td>
-        <td>${it.c?`<span class="granito" title="Contiene café">${bean}</span>`:'<span style="color:var(--linea)">—</span>'}</td>
+        <td>${it.c?`<span class="granito" title="Contiene café">${taza}</span>`:'<span style="color:var(--linea)">—</span>'}</td>
         <td>
           <label class="sw">
             <input type="checkbox" class="sw-disp" ${it.out?'':'checked'} aria-label="Disponibilidad de ${esc(it.n)}">
@@ -957,8 +1007,8 @@ const ETQ = {act:['est-act','Activa'], prog:['est-prog','Programada'], ven:['est
 function pintarPromos(){
   $('#promoGrid').innerHTML = PROMOS.map(p => `
     <article class="pcard" data-id="${p.id}">
-      <div class="cab ${p.img?'con-foto':''}" style="background:${tinte(p.t)}">
-        ${p.img ? `<img src="${esc(p.img)}" alt="">` : bean}
+      <div class="cab ${p.img?'con-foto':''}">
+        ${p.img ? `<img src="${esc(p.img)}" alt="">` : sinFoto}
         <span class="est ${ETQ[p.est][0]}">${ETQ[p.est][1]}</span>
       </div>
       <div class="cpo">
@@ -1111,9 +1161,10 @@ function guardarInfo(){
   const payload = {
     nombre: val('#a-nombre'), frase: val('#a-frase'), direccion: val('#a-direccion'),
     maps: val('#a-maps'), whatsapp: val('#a-whatsapp'), wa_lada: val('#a-wa_lada'),
-    wa_msg: val('#a-wa_msg'), social: val('#a-social'),
+    wa_msg: val('#a-wa_msg'), social: val('#a-social'), nota_pie: val('#a-nota_pie'),
     color_principal: $('#a-color_principal').value, color_acento: $('#a-color_acento').value,
     color_ingr: $('#a-color_ingr').value, color_fondo: $('#a-color_fondo').value,
+    tema: val('#a-tema'), tipografia: val('#a-tipografia'), forma: val('#a-forma'),
   };
   const btn = $('#guardarInfo'); if (btn) btn.disabled = true;
 
@@ -1133,6 +1184,7 @@ function guardarInfo(){
     .then(([, h]) => {
       $('#resumenH').innerHTML = h.resumen
         .map(([d, r]) => `<div><span>${esc(d)}</span><b>${esc(r)}</b></div>`).join('');
+      aplicarMarcaAlPanel();   // el panel adopta los colores recién guardados
       avisar('Información y horarios guardados');
     })
     .catch(err => avisar(err.message || 'No se pudo guardar', true))
@@ -1167,6 +1219,84 @@ function guardarInfo(){
   pintar();
 })();
 
+/* ==========================================================
+   Identidad visual
+   Paletas de un clic y vista previa en vivo: el dueño ve su
+   marca aplicada al menú antes de guardar, no después.
+   ========================================================== */
+(function(){
+  const previa = $('#previa');
+  if (!previa) return;
+
+  const campos = {
+    marca:  $('#a-color_principal'), acento: $('#a-color_acento'),
+    realce: $('#a-color_ingr'),      base:   $('#a-color_fondo'),
+  };
+  const selTipo = $('#a-tipografia'), selForma = $('#a-forma'), selTema = $('#a-tema');
+
+  function pintarPrevia(){
+    const v = previa.style;
+    v.setProperty('--pv-marca',  campos.marca.value);
+    v.setProperty('--pv-acento', campos.acento.value);
+    v.setProperty('--pv-realce', campos.realce.value);
+    v.setProperty('--pv-base',   campos.base.value);
+    v.setProperty('--pv-acento-txt', contraste(campos.acento.value));
+    v.setProperty('--pv-marca-txt',  contraste(campos.marca.value));
+
+    const f = TEMA.fuentes[selTipo.value];
+    if (f){
+      v.setProperty('--pv-titulo', f.titulo);
+      v.setProperty('--pv-texto-f', f.texto);
+      v.setProperty('--pv-italica', f.italica);
+      v.setProperty('--pv-peso', f.peso);
+    }
+    const forma = TEMA.formas[selForma.value];
+    if (forma){
+      v.setProperty('--pv-r', forma.r);
+      v.setProperty('--pv-pill', forma.pill);
+    }
+
+    // «Automático» sigue al sistema, así que la previa muestra lo que vería
+    // ahora mismo el cliente con este teléfono.
+    previa.dataset.tema = selTema.value === 'auto'
+      ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'oscuro' : 'claro')
+      : selTema.value;
+
+    const pista = (sel, destino) => {
+      const el = $(destino), texto = sel.selectedOptions[0]?.dataset.pista;
+      if (el && texto) el.textContent = texto;
+    };
+    pista(selTipo, '#pistaTipografia');
+    pista(selForma, '#pistaForma');
+    pista(selTema, '#pistaTema');
+  }
+
+  Object.values(campos).forEach(c => c.addEventListener('input', pintarPrevia));
+  [selTipo, selForma, selTema].forEach(s => s.addEventListener('change', pintarPrevia));
+
+  // El nombre alimenta el sello, así que la previa lo sigue mientras se escribe.
+  $('#a-nombre')?.addEventListener('input', e => {
+    const nombre = e.target.value.trim() || 'Tu cafetería';
+    $('#pvNombre').textContent = nombre;
+    const iniciales = monograma(nombre);
+    if (!$('#pvSello').querySelector('img')) $('#pvSello').textContent = iniciales;
+    $('#pvFoto').textContent = iniciales;
+  });
+
+  // Las paletas solo rellenan los selectores de color: se guardan como cualquier
+  // otro cambio, con el botón de siempre.
+  $('#paletas')?.addEventListener('click', e => {
+    const boton = e.target.closest('.paleta');
+    if (!boton) return;
+    const [principal, acento, realce, fondo] = boton.dataset.colores.split(',');
+    campos.marca.value = principal; campos.acento.value = acento;
+    campos.realce.value = realce;   campos.base.value = fondo;
+    pintarPrevia();
+  });
+
+  pintarPrevia();
+})();
+
 /* Logo del negocio: se sube al instante al elegir/arrastrar */
 (function(){
   const zona = $('#a-logo-zona'), input = $('#a-logo-input');
@@ -1195,6 +1325,9 @@ function guardarInfo(){
         zona.innerHTML = `<img src="${d.url}" alt="Logo" style="max-height:90px;margin:0 auto 8px;display:block">
           Haz clic para cambiar el logo<br>
           <small style="font-size:11.5px">PNG con fondo transparente, mínimo 400×400</small>`;
+        // El sello de la vista previa deja de ser las iniciales.
+        const sello = $('#pvSello');
+        if (sello) sello.innerHTML = `<img src="${d.url}" alt="">`;
         avisar(d.mensaje);
       })
       .catch(() => avisar('No se pudo subir el logo', true));

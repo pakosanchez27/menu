@@ -1,28 +1,50 @@
 @php
+    use App\Support\Tema;
     use App\Support\Whatsapp;
 
-    $nombre = $ajustes['nombre'] ?? 'La tierra del café';
+    $nombre = Tema::nombre($ajustes);
     $waMsg = $ajustes['wa_msg'] ?? "¡Hola {$nombre}! Quiero hacer un pedido:";
     $waNumero = Whatsapp::numero($ajustes['whatsapp'] ?? null, $ajustes['wa_lada'] ?? null);
     // Sin un número utilizable no se pinta el botón de pedidos: más vale que no
     // esté a que lleve a un error de WhatsApp.
     $waOk = Whatsapp::valido($ajustes['whatsapp'] ?? null, $ajustes['wa_lada'] ?? null);
+
+    // Identidad visual: colores, tipografía, redondeo y modo claro/oscuro. Sale
+    // todo de los ajustes, así que la plantilla no sabe de qué negocio es.
+    $tema = Tema::tema($ajustes['tema'] ?? null);
+    $mono = Tema::monograma($nombre);
+
+    // La marca de agua de las fotos que faltan lleva un tinte del acento, con
+    // una variación estable por nombre: la rejilla respira sin salirse de marca.
+    $tinte = fn (string $texto) => (6 + (crc32($texto) % 13)).'%';
+
+    // El filtro «sin cafeína» solo tiene sentido si algo del menú lleva café.
+    $hayCafe = $grupos->contains(
+        fn ($g) => $g->categorias->contains(fn ($c) => $c->productos->contains('contiene_cafe', true))
+    );
 @endphp
 <!DOCTYPE html>
-<html lang="es">
+<html lang="es" data-tema="{{ $tema }}">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 @php
     $descripcion = $ajustes['frase'] ?? 'Todo nuestro menú, siempre al día.';
     $portada = ! empty($ajustes['logo']) ? asset($ajustes['logo']) : null;
-    $fuentes = 'https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,500;0,700;1,500;1,700&family=Jost:wght@300;400;500;600&display=swap';
+    $marca = Tema::marca($ajustes);
+    $fuentes = Tema::urlFuentes($ajustes['tipografia'] ?? null);
 @endphp
 <title>{{ $nombre }} — Menú</title>
 <meta name="description" content="{{ $descripcion }}">
 <link rel="canonical" href="{{ url('/') }}">
-<meta name="theme-color" content="{{ $ajustes['color_principal'] ?? '#3B2416' }}">
-@if ($portada)<link rel="icon" href="{{ $portada }}">@endif
+{{-- La barra del navegador se pinta del mismo color que el fondo del menú --}}
+@if ($tema === 'auto')
+  <meta name="theme-color" media="(prefers-color-scheme: light)" content="{{ Tema::fondoVisible($ajustes, false) }}">
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="{{ Tema::fondoVisible($ajustes, true) }}">
+@else
+  <meta name="theme-color" content="{{ Tema::fondoVisible($ajustes, $tema === 'oscuro') }}">
+@endif
+@include('partials.icono')
 
 {{-- Al compartir el enlace por WhatsApp o redes se ve la tarjeta del negocio --}}
 <meta property="og:type" content="restaurant.menu">
@@ -45,15 +67,10 @@
 <link rel="stylesheet" href="{{ $fuentes }}" media="print" onload="this.media='all'">
 <noscript><link rel="stylesheet" href="{{ $fuentes }}"></noscript>
 @vite(['resources/css/public.css', 'resources/js/public.js'])
-{{-- Colores de la marca desde la base de datos --}}
-<style>
-  :root{
-    --cafe:   {{ $ajustes['color_principal'] ?? '#3B2416' }};
-    --naranja:{{ $ajustes['color_acento']    ?? '#E08A3C' }};
-    --ingr:   {{ $ajustes['color_ingr']      ?? '#D9542B' }};
-    --marmol: {{ $ajustes['color_fondo']     ?? '#F7F4F1' }};
-  }
-</style>
+
+{{-- Identidad del negocio. El resto de la hoja de estilo se calcula a partir
+     de estas variables: no hay un color escrito a mano en public.css. --}}
+<style>{!! Tema::variables($ajustes) !!}</style>
 
 {{-- Datos estructurados: permiten que el buscador muestre horario, dirección y
      teléfono junto al resultado, sin que nadie los mantenga a mano. --}}
@@ -82,25 +99,26 @@
 <body>
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
-  <symbol id="bean" viewBox="0 0 24 24">
-    <g transform="rotate(-32 12 12)">
-      <ellipse cx="12" cy="12" rx="6.4" ry="9.6" fill="currentColor"/>
-      <path d="M12 3.2 C 9.6 7, 14.4 10.5, 12 14 C 9.6 17.5, 14.4 18, 12 20.8"
-            stroke="#F7F4F1" stroke-width="1.5" fill="none" stroke-linecap="round"/>
-    </g>
+  {{-- Taza: marca los productos con cafeína. Es el único icono con carga
+       temática y responde a un dato real del producto, no a la decoración. --}}
+  <symbol id="taza" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+          stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M4 8.5h13v4.8a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5V8.5Z"/>
+    <path d="M17 10h1.4a2.4 2.4 0 0 1 0 4.8H17"/>
+    <path d="M8.4 3.2c-.7 1-.7 1.8 0 2.8M12 3.2c-.7 1-.7 1.8 0 2.8"/>
   </symbol>
 </svg>
 
-<div class="cenefa" id="cenefa1" aria-hidden="true"></div>
+<div class="filo" aria-hidden="true"></div>
 
 <header class="hdr">
   <div class="hdr-in">
     <div class="marca">
       <div class="sello">
-        @if (!empty($ajustes['logo']))
-          <img src="{{ asset($ajustes['logo']) }}" alt="{{ $nombre }}" style="width:100%;height:100%;object-fit:cover">
+        @if ($portada)
+          <img src="{{ $portada }}" alt="{{ $nombre }}">
         @else
-          <svg><use href="#bean"/></svg>
+          <span class="mono" aria-hidden="true">{{ $mono }}</span>
         @endif
       </div>
       <div class="marca-txt">
@@ -117,7 +135,10 @@
 </header>
 
 <section class="hero">
-  <h1>{{ $nombre }}</h1>
+  @if ($portada)
+    <img class="hero-logo" src="{{ $portada }}" alt="{{ $nombre }}">
+  @endif
+  <h1 class="tit">{{ $nombre }}</h1>
   <div class="regla"></div>
   <p>{{ $ajustes['frase'] ?? 'Todo nuestro menú, siempre al día. Filtra por categoría, busca lo que se te antoje y pide por WhatsApp.' }}</p>
 </section>
@@ -128,8 +149,6 @@
   <div class="promo-fila">
     @foreach ($promos as $promo)
       @php
-        $tono = 24 + (crc32($promo->titulo) % 26);
-        $lum = 86 + (crc32($promo->titulo) % 5);
         if ($promo->fija) {
             $vig = 'Siempre disponible';
         } else {
@@ -142,7 +161,9 @@
         @if ($promo->imagen)
           <div class="ph con-foto"><img src="{{ asset($promo->imagen) }}" alt="{{ $promo->titulo }}"></div>
         @else
-          <div class="ph" style="background:hsl({{ $tono }} 32% {{ $lum }}%)"><svg class="ph-bean"><use href="#bean"/></svg></div>
+          <div class="ph" style="--tinte:{{ $tinte($promo->titulo) }}">
+            <span class="ph-mono" aria-hidden="true">{{ $mono }}</span>
+          </div>
         @endif
         <div class="promo-txt">
           <span class="etq {{ $promo->fija ? 'etq-fija' : 'etq-temp' }}">{{ $promo->fija ? 'Promoción fija' : 'Temporada' }}</span>
@@ -164,9 +185,11 @@
           <circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
         <input type="search" id="q" placeholder="Buscar en el menú…" aria-label="Buscar en el menú">
       </label>
-      <button class="sincafe" id="btnCafe" aria-pressed="false">
-        <svg><use href="#bean"/></svg> Sin cafeína
-      </button>
+      @if ($hayCafe)
+        <button class="sincafe" id="btnCafe" aria-pressed="false">
+          <svg><use href="#taza"/></svg> Sin cafeína
+        </button>
+      @endif
     </div>
     <div class="chips" id="chips">
       <button class="chip on" data-f="todo">Todo</button>
@@ -180,7 +203,7 @@
 <main class="wrap">
   <aside class="side">
     <h4>Categorías</h4>
-    <nav>
+    <nav id="indice">
       @foreach ($grupos as $grupo)
         <a href="#g-{{ $grupo->slug }}">{{ $grupo->nombre }}</a>
       @endforeach
@@ -200,8 +223,6 @@
             <div class="rejilla">
               @foreach ($categoria->productos as $p)
                 @php
-                  $tono = 24 + (crc32($p->nombre) % 26);
-                  $lum = 86 + (crc32($p->nombre) % 5);
                   $opciones = $p->gruposOpcion
                       ->map(fn ($g) => $g->titulo . ': ' . $g->opciones->pluck('nombre')->join(' · '))
                       ->join(' — ');
@@ -229,12 +250,14 @@
                   @if ($p->foto_thumb)
                     <div class="ph con-foto"><img src="{{ asset($p->foto_thumb) }}" alt="{{ $p->nombre }}" loading="lazy"></div>
                   @else
-                    <div class="ph" style="background:hsl({{ $tono }} 32% {{ $lum }}%)"><svg class="ph-bean"><use href="#bean"/></svg></div>
+                    <div class="ph" style="--tinte:{{ $tinte($p->nombre) }}">
+                      <span class="ph-mono" aria-hidden="true">{{ $mono }}</span>
+                    </div>
                   @endif
                   <div class="card-txt">
                     <div class="card-tit">
                       <h4>{{ $p->nombre }}</h4>
-                      @if ($p->contiene_cafe)<span class="bean-i" title="Contiene café"><svg><use href="#bean"/></svg></span>@endif
+                      @if ($p->contiene_cafe)<span class="taza-i" title="Contiene café"><svg><use href="#taza"/></svg></span>@endif
                     </div>
                     @if ($p->ingredientes)<p class="ingr">{{ $p->ingredientes }}</p>@endif
                     @if ($opciones)<p class="opciones">{{ $opciones }}</p>@endif
@@ -287,23 +310,34 @@
         </ul>
       @endif
     </div>
-    <div>
-      <h4>Dónde estamos</h4>
-      <p>{!! nl2br(e($ajustes['direccion'] ?? "Av. Ejemplo 123, Col. Centro\nCd. Nezahualcóyotl, Edo. Méx.")) !!}
-        @if (!empty($ajustes['maps']))<br><a href="{{ $ajustes['maps'] }}" style="color:var(--naranja-osc)" target="_blank" rel="noopener">Ver en Google Maps</a>@endif
-      </p>
-    </div>
-    <div>
-      <h4>Contacto</h4>
-      <p>{{ $ajustes['whatsapp'] ?? '55 0000 0000' }}<br>{{ $ajustes['social'] ?? '@latierradelcafe' }}<br>Pedidos para llevar y en sucursal</p>
-    </div>
+    @if (! empty($ajustes['direccion']) || ! empty($ajustes['maps']))
+      <div>
+        <h4>Dónde estamos</h4>
+        <p>{!! nl2br(e($ajustes['direccion'] ?? '')) !!}
+          @if (! empty($ajustes['maps']))<br><a href="{{ $ajustes['maps'] }}" target="_blank" rel="noopener">Ver en Google Maps</a>@endif
+        </p>
+      </div>
+    @endif
+    @if (! empty($ajustes['whatsapp']) || ! empty($ajustes['social']))
+      <div>
+        <h4>Contacto</h4>
+        <p>
+          @if (! empty($ajustes['whatsapp'])){{ $ajustes['whatsapp'] }}<br>@endif
+          @if (! empty($ajustes['social'])){{ $ajustes['social'] }}@endif
+        </p>
+      </div>
+    @endif
   </div>
-  <p class="nota">
-    Los alimentos salados se preparan con aceite de oliva, albahaca, orégano y/o mayonesa según el caso.
-    Repostería y algunos productos sujetos a disponibilidad.<br>
-    <svg style="display:inline;width:11px;height:11px;vertical-align:-1px;color:var(--cafe-2)"><use href="#bean"/></svg>
-    Este símbolo indica que la bebida contiene café.
-  </p>
+  @if (! empty($ajustes['nota_pie']) || $hayCafe)
+    <p class="nota">
+      @if (! empty($ajustes['nota_pie'])){!! nl2br(e($ajustes['nota_pie'])) !!}@endif
+      @if ($hayCafe)
+        @if (! empty($ajustes['nota_pie']))<br>@endif
+        <svg style="display:inline;width:12px;height:12px;vertical-align:-2px" aria-hidden="true"><use href="#taza"/></svg>
+        Este símbolo indica que el producto contiene café.
+      @endif
+    </p>
+  @endif
 </footer>
 
 @if ($waOk)
